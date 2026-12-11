@@ -12,10 +12,11 @@ publishes them onchain for Vanna to read.
 | `packages/engine` | Risk model: market data → LTV, liquidation threshold, bonus, supply cap. Replay: the flat 75% rule vs Risk Desk over a year of history. Both pure. |
 | `programs/risk_registry` | Anchor program: one `RiskParams` account per mint, written by the publisher key, read by lenders. |
 | `packages/registry` | TypeScript client for the program: addresses, instructions, account decoding. |
+| `apps/web` | Next.js app. My Bag: what a wallet can borrow, its liquidation price, paper loans. Pro: parameters checked against the registry, and the replay charts. |
 | `apps/worker` | Ingest jobs that keep Postgres current, and the hourly params job that writes snapshots. |
 | `db/migrations` | Postgres schema: assets, pools, reserve history, candles, token info, snapshots. |
 
-Coming next: `apps/web`, and Vanna reading the registry by CPI (`demo_lender`).
+Coming next: Vanna reading the registry by CPI (`demo_lender`).
 
 ## Run it
 
@@ -166,3 +167,28 @@ npm run params && npm run publish:params
 
 On Surfpool instead: `surfpool start`, then `anchor deploy` and the last three steps. Surfpool forks
 mainnet, so the real mints are there and `localnet.sh`'s stand-ins aren't needed.
+
+## The app
+
+```bash
+npm run dev -w @riskdesk/web                # http://localhost:3000
+```
+
+It reads Postgres (`DATABASE_URL`) and the registry (`RPC_URL`, default `http://127.0.0.1:8899`)
+from the root `.env`, so run the worker and the localnet steps above first. Nothing from CoinGecko
+reaches the browser: the pages are rendered on the server from stored data.
+
+- **My Bag** reads a wallet's balances of the listed tokens (or amounts typed in), shows what each
+  can borrow, and plans a loan: liquidation price, status after a chosen fall, how often a fall that
+  size happened within a day, and what a flat 75% lender would have done. Paper loans are kept in the
+  browser and marked to the latest price.
+- **Pro** lists every token's parameters next to what the registry holds (same numbers and inputs
+  hash, or not), and charts the replay for each token: price, max LTV, open loans and bad debt for
+  both lenders on one time axis, with a table view.
+
+For a demo wallet on the local validator, `npx tsx scripts/demo-wallet.mts` mints balances of the
+stand-in tokens (their mint authority is your CLI wallet there) and prints an address to set as
+`DEMO_WALLET` in `.env`, which the "Use demo wallet" link fills in.
+
+The app builds with webpack (`next dev --webpack`): workspace packages import `./x.js` for `x.ts`,
+which webpack maps with `extensionAlias` and Turbopack does not yet.

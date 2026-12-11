@@ -21,6 +21,10 @@ export interface PublishResult {
 export async function publishAll(db: pg.Pool, rpcUrl: string, publisher: Keypair, mints: string[]): Promise<PublishResult[]> {
   const conn = new Connection(rpcUrl, "confirmed");
   const out: PublishResult[] = [];
+  // Without fees every send fails as a bare "Simulation failed", so say the real reason once.
+  if ((await conn.getBalance(publisher.publicKey)) === 0) {
+    throw new Error(`publisher ${publisher.publicKey.toBase58()} has no SOL on ${rpcUrl} to pay fees`);
+  }
   for (const mint of mints) {
     const { rows } = await db.query<{ id: string; ts: Date; model_version: string; params: RiskParams; inputs_hash: string }>(
       `SELECT id, ts, model_version, params, inputs_hash FROM snapshots WHERE mint = $1 ORDER BY ts DESC, id DESC LIMIT 1`,

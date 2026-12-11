@@ -9,3 +9,5 @@ test-ledger/
 .anchor/
 *-keypair.json
 test-ledger-accounts/
+.next/
+next-env.d.ts
