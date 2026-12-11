@@ -1,6 +1,6 @@
 import type pg from "pg";
 import type { CoinGecko, Timeframe } from "@riskdesk/cg";
-import { BACKFILL_DAYS } from "../assets.js";
+import { BACKFILL_DAYS, HISTORY_POOL_RANK } from "../assets.js";
 
 /**
  * Fetch candles each ranked pool is missing, from its latest stored candle
@@ -10,9 +10,9 @@ export async function syncCandles(db: pg.Pool, cg: CoinGecko, timeframe: Timefra
   const { rows } = await db.query<{ address: string; mint: string; last: Date | null }>(
     `SELECT p.address, p.mint, max(c.ts) AS last
        FROM pools p LEFT JOIN candles c ON c.pool = p.address AND c.timeframe = $1
-      WHERE p.rank <= 3
+      WHERE p.rank <= $2
       GROUP BY p.address, p.mint`,
-    [timeframe],
+    [timeframe, HISTORY_POOL_RANK],
   );
 
   let total = 0;

@@ -20,6 +20,8 @@ export class CgError extends Error {
 /** Strip CoinGecko's "solana_" prefix from a relationship id. */
 const addr = (id: string | undefined) => (id ?? "").replace(/^solana_/, "");
 const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
+/** GeckoTerminal reports authorities as "yes" / "no" (or an address). "no" means revoked. */
+const authority = (v: unknown) => (v == null || v === "" || String(v).toLowerCase() === "no" ? null : String(v));
 
 export class CoinGecko {
   private readonly limiter: RateLimiter;
@@ -118,8 +120,8 @@ export class CoinGecko {
       mint,
       symbol: a.symbol ?? "",
       name: a.name ?? "",
-      mintAuthority: a.mint_authority ?? null,
-      freezeAuthority: a.freeze_authority ?? null,
+      mintAuthority: authority(a.mint_authority),
+      freezeAuthority: authority(a.freeze_authority),
       gtScore: num(a.gt_score),
       holdersCount: num(a.holders?.count),
       top10Pct: num(a.holders?.distribution_percentage?.top_10),

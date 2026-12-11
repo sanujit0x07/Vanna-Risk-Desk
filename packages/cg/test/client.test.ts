@@ -78,4 +78,13 @@ describe("CoinGecko client", () => {
     const [p] = await new CoinGecko({ apiKey: "k", fetch: f, perMinute: 6000 }).tokenPools("WIF");
     expect(p).toMatchObject({ address: "P1", dex: "raydium", baseMint: "WIF", quoteMint: "SOL", reserveUsd: 5_000_000 });
   });
+
+  it('reads "no" as a revoked authority', async () => {
+    const info = (mint: string, freeze: string) =>
+      json({ data: { attributes: { symbol: mint, mint_authority: "no", freeze_authority: freeze, holders: { count: 5 } } } });
+    const { f } = mock((u) => info(u.pathname.includes("USDC") ? "USDC" : "WIF", u.pathname.includes("USDC") ? "yes" : "no"));
+    const cg = new CoinGecko({ apiKey: "k", fetch: f, perMinute: 6000 });
+    expect(await cg.tokenInfo("WIF")).toMatchObject({ mintAuthority: null, freezeAuthority: null, holdersCount: 5 });
+    expect(await cg.tokenInfo("USDC")).toMatchObject({ mintAuthority: null, freezeAuthority: "yes" });
+  });
 });

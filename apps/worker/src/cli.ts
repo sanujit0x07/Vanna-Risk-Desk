@@ -1,4 +1,5 @@
 import { ASSETS } from "./assets.js";
+import { computeAllParams } from "./jobs/computeParams.js";
 import { cg as makeCg, db } from "./env.js";
 import { discoverPools } from "./jobs/discoverPools.js";
 import { refreshReserves } from "./jobs/refreshReserves.js";
@@ -14,7 +15,8 @@ async function step<T>(job: string, fn: () => Promise<T>): Promise<T | undefined
   try {
     const out = await fn();
     console.log(`[${job}] ok in ${((Date.now() - t) / 1000).toFixed(1)}s`, typeof out === "number" ? out : "");
-    await db.query(`INSERT INTO job_runs (job, ok, detail) VALUES ($1, true, $2)`, [job, String(out ?? "")]);
+    const detail = out && typeof out === "object" ? `${Object.keys(out).length} mints` : String(out ?? "");
+    await db.query(`INSERT INTO job_runs (job, ok, detail) VALUES ($1, true, $2)`, [job, detail]);
     return out;
   } catch (e) {
     console.error(`[${job}] failed:`, (e as Error).message);
@@ -38,9 +40,27 @@ async function backfill() {
   await step("candles:day", () => syncCandles(db, cg, "day"));
 }
 
+/** Run the risk model for every mint, store snapshots, print a table. */
+async function params() {
+  const out = await step("params", () => computeAllParams(db, mints));
+  if (!out) return;
+  const pct = (b: number) => `${(b / 100).toFixed(1)}%`.padStart(6);
+  for (const a of ASSETS) {
+    const r = out[a.mint];
+    if (!r) continue;
+    const p = r.params;
+    const cap = `$${Math.round(r.metrics.supplyCapUsd).toLocaleString("en-US")}`;
+    console.log(
+      `  ${a.symbol.padEnd(6)} ${p.listable ? "listable" : "BLOCKED "}  LTV ${pct(p.ltvBps)}  LT ${pct(p.liqThresholdBps)}  bonus ${pct(p.liqBonusBps)}  cap ${cap.padStart(13)}  D99 ${(r.metrics.drop99Liq * 100).toFixed(1)}%  ${r.inputsHash.slice(0, 10)}`,
+    );
+    for (const why of r.reasons) console.log(`           - ${why}`);
+  }
+}
+
 async function hourly() {
   await step("reserves", () => refreshReserves(db, cg));
   await step("candles:hour", () => syncCandles(db, cg, "hour"));
+  await params();
 }
 
 async function daily() {
@@ -52,9 +72,14 @@ async function daily() {
 const cmd = process.argv[2];
 if (cmd === "backfill") {
   await backfill();
+  await params();
+  await db.end();
+} else if (cmd === "params") {
+  await params();
   await db.end();
 } else if (cmd === "run") {
   await backfill();
+  await params();
   let lastDay = new Date().getUTCDate();
   setInterval(async () => {
     await hourly();
@@ -64,8 +89,8 @@ if (cmd === "backfill") {
       await daily();
     }
   }, 3_600_000);
-  console.log("worker running: hourly reserves + candles, daily pools + token info");
+  console.log("worker running: hourly reserves + candles + params, daily pools + token info");
 } else {
-  console.log("usage: tsx src/cli.ts <backfill|run>");
+  console.log("usage: tsx src/cli.ts <backfill|params|run>");
   process.exit(1);
 }

@@ -19,6 +19,7 @@ export interface TokenInfo {
   mint: string;
   symbol: string;
   name: string;
+  /** Null when revoked; otherwise "yes" or the authority's address. */
   mintAuthority: string | null;
   freezeAuthority: string | null;
   gtScore: number | null;

@@ -6,10 +6,12 @@
   "scripts": {
     "migrate": "tsx src/migrate.ts",
     "backfill": "tsx src/cli.ts backfill",
-    "start": "tsx src/cli.ts run"
+    "start": "tsx src/cli.ts run",
+    "params": "tsx src/cli.ts params"
   },
   "dependencies": {
     "@riskdesk/cg": "*",
+    "@riskdesk/engine": "*",
     "dotenv": "^16.4.0",
     "pg": "^8.13.0"
   },

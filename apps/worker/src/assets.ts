@@ -7,20 +7,31 @@ export interface AssetSeed {
   symbol: string;
   decimals: number;
   kind: "token" | "stable";
+  /**
+   * Skip the holder-concentration haircut. For wSOL the top holders are pools and
+   * programs wrapping SOL, which says nothing about who owns SOL.
+   */
+  ignoreConcentration?: boolean;
 }
 
 export const ASSETS: AssetSeed[] = [
   { symbol: "USDC", mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6, kind: "stable" },
   { symbol: "USDT", mint: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", decimals: 6, kind: "stable" },
-  { symbol: "SOL", mint: "So11111111111111111111111111111111111111112", decimals: 9, kind: "token" },
+  { symbol: "SOL", mint: "So11111111111111111111111111111111111111112", decimals: 9, kind: "token", ignoreConcentration: true },
   { symbol: "BOME", mint: "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82", decimals: 6, kind: "token" },
   { symbol: "WIF", mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", decimals: 6, kind: "token" },
   { symbol: "JUP", mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", decimals: 6, kind: "token" },
   { symbol: "POPCAT", mint: "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr", decimals: 9, kind: "token" },
 ];
 
-/** Pools kept per mint. Volatility comes from rank 1; depth sums all of them. */
+/** Pools kept per mint for depth (ranks 1..N). Depth sums all of them. */
 export const POOLS_PER_MINT = 3;
+/**
+ * Rank given to an extra pool kept only for price history, when none of the deepest
+ * pools is BACKFILL_DAYS old (SOL's deepest pools are often days old). Volatility
+ * comes from whichever kept pool has the most hourly candles, deepest first on ties.
+ */
+export const HISTORY_POOL_RANK = POOLS_PER_MINT + 1;
 /** Ignore dust pools when picking the top ones. */
 export const MIN_POOL_RESERVE_USD = 10_000;
 /** History the engine and replay need. */

@@ -11,6 +11,9 @@
   "references": [
     {
       "path": "../../packages/cg"
+    },
+    {
+      "path": "../../packages/engine"
     }
   ]
 }
