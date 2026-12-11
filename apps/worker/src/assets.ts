@@ -35,6 +35,19 @@ export const HISTORY_POOL_RANK = POOLS_PER_MINT + 1;
 /** Ignore dust pools when picking the top ones. */
 export const MIN_POOL_RESERVE_USD = 10_000;
 /**
+ * Ignore pools whose reported reserves barely trade: 24h volume under this share of reserves.
+ * Inflated pools (SOL had new MONERO/SOL pools reporting $0.9–1.8B each) turn over 0–1.3% a day
+ * on a few hundred trades; real pools turn over 4% and up. Without this they set depth and the
+ * supply cap. Unknown volume counts as none.
+ */
+export const MIN_POOL_TURNOVER = 0.02;
+/**
+ * Ignore pools younger than this. Wash-traded pools pass the turnover check (SOL also had a run of
+ * ~$11–14M pools against new tokens, each days old, with a few hundred trades), and a pool's
+ * reserves haven't been tested until it has lived through some trading. Unknown age is kept.
+ */
+export const MIN_POOL_AGE_DAYS = 7;
+/**
  * Hourly history kept. The model reads the last 90 days of it (its `historyDays`);
  * the replay walks the whole year, so it covers real crashes.
  */

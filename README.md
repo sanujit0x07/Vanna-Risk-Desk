@@ -42,7 +42,9 @@ npm test
 | candles | `/onchain/networks/solana/pools/{pool}/ohlcv/{hour,day}` | hourly append; backfill pages back 365 days |
 | info | `/onchain/networks/solana/tokens/{mint}/info`, `/top_holders` | daily |
 
-The top 3 pools per mint (reserve ≥ $10K) are kept, and depth sums them. Volatility comes
+The top 3 pools per mint are kept, and depth sums them. A pool counts only with reserves ≥ $10K,
+24h volume ≥ 2% of reserves, and at least 7 days of age, so new or barely traded pools reporting
+inflated reserves (SOL had several, up to $1.8B each) don't set depth or the supply cap. Volatility comes
 from whichever kept pool has the most hourly history. When none of the three has a year of
 history (SOL's deepest pools are often days old), the deepest older pool is kept as well, at rank 4,
 for prices only: one with a year if there is one, else one with 90 days. Candles are priced in the token itself (`token={mint}`),

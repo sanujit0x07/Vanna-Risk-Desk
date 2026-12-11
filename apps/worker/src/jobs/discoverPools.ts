@@ -1,7 +1,7 @@
 import type pg from "pg";
 import type { CoinGecko, Pool } from "@riskdesk/cg";
 import { DEFAULT_CONFIG } from "@riskdesk/engine";
-import { BACKFILL_DAYS, HISTORY_POOL_RANK, MIN_POOL_RESERVE_USD, POOLS_PER_MINT } from "../assets.js";
+import { BACKFILL_DAYS, HISTORY_POOL_RANK, MIN_POOL_AGE_DAYS, MIN_POOL_RESERVE_USD, MIN_POOL_TURNOVER, POOLS_PER_MINT } from "../assets.js";
 
 /** Pick the deepest pools for each mint and store them ranked. Run on add, then daily. */
 export async function discoverPools(db: pg.Pool, cg: CoinGecko, mints: string[]) {
@@ -9,6 +9,8 @@ export async function discoverPools(db: pg.Pool, cg: CoinGecko, mints: string[])
   for (const mint of mints) {
     const all = (await cg.tokenPools(mint))
       .filter((p) => p.reserveUsd >= MIN_POOL_RESERVE_USD)
+      .filter((p) => (p.volume24hUsd ?? 0) >= MIN_POOL_TURNOVER * p.reserveUsd)
+      .filter((p) => p.createdAt == null || Date.parse(p.createdAt) <= Date.now() - MIN_POOL_AGE_DAYS * 86_400_000)
       .filter((p) => p.baseMint === mint || p.quoteMint === mint);
     const pools = all.slice(0, POOLS_PER_MINT);
 
