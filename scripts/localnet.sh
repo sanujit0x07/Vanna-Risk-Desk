@@ -16,7 +16,9 @@ SO=target/deploy/risk_registry.so
 [ -f "$SO" ] || { echo "missing $SO: run anchor build first"; exit 1; }
 [ -f "$WALLET" ] || solana-keygen new --no-bip39-passphrase --silent -o "$WALLET"
 
-PROGRAM_ID=$(solana-keygen pubkey target/deploy/risk_registry-keypair.json)
+# The address declared in the program (and in the IDL the client reads). The validator loads the
+# program there directly, so no program keypair is needed: a fresh clone works as is.
+PROGRAM_ID=$(sed -n 's/^declare_id!("\(.*\)");/\1/p' programs/risk_registry/src/lib.rs)
 AUTHORITY=$(solana-keygen pubkey "$WALLET")
 echo "program $PROGRAM_ID, upgrade authority $AUTHORITY"
 
