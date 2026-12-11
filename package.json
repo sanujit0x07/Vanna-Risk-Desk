@@ -10,7 +10,9 @@
     "worker": "npm run start -w @riskdesk/worker",
     "backfill": "npm run backfill -w @riskdesk/worker",
     "params": "npm run params -w @riskdesk/worker",
-    "replay": "npm run replay -w @riskdesk/worker"
+    "replay": "npm run replay -w @riskdesk/worker",
+    "publish:params": "npm run publish -w @riskdesk/worker",
+    "test:chain": "vitest run --config vitest.chain.config.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

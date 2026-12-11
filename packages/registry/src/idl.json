@@ -1,0 +1,791 @@
+{
+  "address": "4csoRiAHbF6o6wWPgCjyk5zrzqqbfNNPoyfc93poTvfi",
+  "metadata": {
+    "name": "risk_registry",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Risk Desk's onchain registry: one RiskParams account per collateral mint"
+  },
+  "instructions": [
+    {
+      "name": "check_deposit",
+      "docs": [
+        "Fails unless total supply of the mint after a deposit (base units) is within the cap."
+      ],
+      "discriminator": [
+        95,
+        45,
+        199,
+        97,
+        170,
+        153,
+        142,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "params",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  97,
+                  109,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "params.mint",
+                "account": "RiskParams"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "total_supply_after",
+          "type": "u64"
+        },
+        {
+          "name": "max_age_secs",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "check_liquidatable",
+      "docs": [
+        "Fails unless the position may be liquidated: debt has reached the liquidation threshold.",
+        "Works for mints that are no longer listable, so existing positions can still be closed."
+      ],
+      "discriminator": [
+        207,
+        12,
+        241,
+        67,
+        216,
+        109,
+        244,
+        254
+      ],
+      "accounts": [
+        {
+          "name": "params",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  97,
+                  109,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "params.mint",
+                "account": "RiskParams"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "collateral_value",
+          "type": "u64"
+        },
+        {
+          "name": "debt_value",
+          "type": "u64"
+        },
+        {
+          "name": "max_age_secs",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "check_loan",
+      "docs": [
+        "Fails unless a loan of `debt_value` against `collateral_value` (same units, e.g. USD",
+        "with 6 decimals) is within max LTV, the mint is listable, and the parameters are no",
+        "older than `max_age_secs`."
+      ],
+      "discriminator": [
+        0,
+        22,
+        155,
+        203,
+        205,
+        86,
+        118,
+        211
+      ],
+      "accounts": [
+        {
+          "name": "params",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  97,
+                  109,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "params.mint",
+                "account": "RiskParams"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "collateral_value",
+          "type": "u64"
+        },
+        {
+          "name": "debt_value",
+          "type": "u64"
+        },
+        {
+          "name": "max_age_secs",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "initialize",
+      "docs": [
+        "Create the registry's config. Only the program's upgrade authority can, so nobody",
+        "can claim the registry between deploy and setup."
+      ],
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "program",
+          "address": "4csoRiAHbF6o6wWPgCjyk5zrzqqbfNNPoyfc93poTvfi"
+        },
+        {
+          "name": "program_data"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "publisher",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "set_admin",
+      "docs": [
+        "Hand the admin role to another key (a multisig later)."
+      ],
+      "discriminator": [
+        251,
+        163,
+        0,
+        52,
+        91,
+        194,
+        187,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "set_publisher",
+      "docs": [
+        "Hand the publisher role to another key (a multisig later)."
+      ],
+      "discriminator": [
+        110,
+        54,
+        4,
+        216,
+        151,
+        85,
+        46,
+        91
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "publisher",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "upsert_params",
+      "docs": [
+        "Write a mint's parameters, creating its account on first use. Rejects sets that",
+        "are unsafe on their face and sets older than the one stored."
+      ],
+      "discriminator": [
+        194,
+        50,
+        8,
+        215,
+        35,
+        226,
+        60,
+        230
+      ],
+      "accounts": [
+        {
+          "name": "publisher",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "params",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  97,
+                  109,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "input",
+          "type": {
+            "defined": {
+              "name": "ParamsInput"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "RiskParams",
+      "discriminator": [
+        132,
+        148,
+        130,
+        125,
+        178,
+        28,
+        158,
+        88
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "ConfigChanged",
+      "discriminator": [
+        147,
+        25,
+        86,
+        98,
+        98,
+        77,
+        78,
+        192
+      ]
+    },
+    {
+      "name": "ParamsUpdated",
+      "discriminator": [
+        2,
+        163,
+        138,
+        99,
+        135,
+        11,
+        136,
+        169
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotUpgradeAuthority",
+      "msg": "Signer is not the program's upgrade authority"
+    },
+    {
+      "code": 6001,
+      "name": "NotAdmin",
+      "msg": "Signer is not the registry admin"
+    },
+    {
+      "code": 6002,
+      "name": "NotPublisher",
+      "msg": "Signer is not the registry publisher"
+    },
+    {
+      "code": 6003,
+      "name": "ThresholdTooHigh",
+      "msg": "Liquidation threshold is above the registry maximum"
+    },
+    {
+      "code": 6004,
+      "name": "BonusTooHigh",
+      "msg": "Liquidation bonus is above the registry maximum"
+    },
+    {
+      "code": 6005,
+      "name": "BonusUnpayable",
+      "msg": "At this threshold, collateral can't pay the liquidation bonus"
+    },
+    {
+      "code": 6006,
+      "name": "ZeroLtv",
+      "msg": "A listable mint needs a max LTV above zero"
+    },
+    {
+      "code": 6007,
+      "name": "LtvNotBelowThreshold",
+      "msg": "Max LTV must be below the liquidation threshold"
+    },
+    {
+      "code": 6008,
+      "name": "UnlistedMustBeZero",
+      "msg": "A mint that isn't listable must have zero LTV and zero supply cap"
+    },
+    {
+      "code": 6009,
+      "name": "FromTheFuture",
+      "msg": "Parameters are dated in the future"
+    },
+    {
+      "code": 6010,
+      "name": "OutOfOrder",
+      "msg": "Parameters are older than the ones stored"
+    },
+    {
+      "code": 6011,
+      "name": "Overflow",
+      "msg": "Counter overflow"
+    },
+    {
+      "code": 6012,
+      "name": "Stale",
+      "msg": "Parameters are older than the caller allows"
+    },
+    {
+      "code": 6013,
+      "name": "NotListable",
+      "msg": "Mint is not listable"
+    },
+    {
+      "code": 6014,
+      "name": "OverMaxLtv",
+      "msg": "Loan is over max LTV"
+    },
+    {
+      "code": 6015,
+      "name": "Healthy",
+      "msg": "Position is healthy: debt is below the liquidation threshold"
+    },
+    {
+      "code": 6016,
+      "name": "OverSupplyCap",
+      "msg": "Deposit would pass the supply cap"
+    }
+  ],
+  "types": [
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ConfigChanged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ParamsInput",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "listable",
+            "type": "bool"
+          },
+          {
+            "name": "ltv_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_threshold_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_bonus_bps",
+            "type": "u16"
+          },
+          {
+            "name": "supply_cap",
+            "type": "u64"
+          },
+          {
+            "name": "inputs_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "model_version",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "as_of",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ParamsUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "listable",
+            "type": "bool"
+          },
+          {
+            "name": "ltv_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_threshold_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_bonus_bps",
+            "type": "u16"
+          },
+          {
+            "name": "supply_cap",
+            "type": "u64"
+          },
+          {
+            "name": "inputs_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "as_of",
+            "type": "i64"
+          },
+          {
+            "name": "sequence",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiskParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "listable",
+            "docs": [
+              "False: no new loans or deposits. Threshold and bonus still apply to open positions."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "ltv_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_threshold_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_bonus_bps",
+            "type": "u16"
+          },
+          {
+            "name": "supply_cap",
+            "docs": [
+              "Max total supply of the mint as collateral, in its base units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "inputs_hash",
+            "docs": [
+              "SHA-256 of the inputs behind this set (Risk Desk's `snapshots.inputs_hash`)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "model_version",
+            "docs": [
+              "Model version, ASCII, zero-padded (e.g. \"rd-0.1.0\")."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "as_of",
+            "docs": [
+              "Unix time the set was computed for."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "updated_at",
+            "docs": [
+              "Unix time and slot it was written onchain."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "updated_slot",
+            "type": "u64"
+          },
+          {
+            "name": "sequence",
+            "docs": [
+              "Number of times this mint's parameters have been written."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ]
+}

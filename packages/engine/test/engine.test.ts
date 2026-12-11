@@ -130,6 +130,13 @@ describe("computeParams", () => {
     expect(r.reasons.join(" ")).toMatch(/Mint authority/);
   });
 
+  it("keeps max LTV strictly below the threshold even when the price never moves", () => {
+    const flat = Array.from({ length: 90 * 24 }, (_, i) => ({ ts: 1_700_000_000 + i * 3600, c: 1 }));
+    const p = computeParams(inputs({ closes: flat })).params;
+    expect(p.listable).toBe(true);
+    expect(p.ltvBps).toBeLessThan(p.liqThresholdBps);
+  });
+
   it("short history and thin depth are not listable", () => {
     expect(computeParams(inputs({ closes: walk(10, 0.01) })).params.listable).toBe(false);
     expect(computeParams(inputs({ pools: [{ address: "A", reserveUsd: 100_000 }] })).params.listable).toBe(false);

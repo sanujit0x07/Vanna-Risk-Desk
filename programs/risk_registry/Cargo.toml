@@ -1,0 +1,25 @@
+[package]
+name = "risk_registry"
+version = "0.1.0"
+description = "Risk Desk's onchain registry: one RiskParams account per collateral mint"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "risk_registry"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+# Checked by Anchor's macros; declared so the build doesn't warn about them.
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = { version = "1.2.2", features = ["init-if-needed"] }
+anchor-spl = { version = "1.2.2", features = ["token", "token_2022"] }

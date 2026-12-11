@@ -8,11 +8,15 @@
     "backfill": "tsx src/cli.ts backfill",
     "start": "tsx src/cli.ts run",
     "params": "tsx src/cli.ts params",
-    "replay": "tsx src/cli.ts replay"
+    "replay": "tsx src/cli.ts replay",
+    "publish": "tsx src/cli.ts publish",
+    "registry:init": "tsx src/registryInit.ts"
   },
   "dependencies": {
     "@riskdesk/cg": "*",
     "@riskdesk/engine": "*",
+    "@riskdesk/registry": "*",
+    "@solana/web3.js": "^1.99.0",
     "dotenv": "^16.4.0",
     "pg": "^8.13.0"
   },

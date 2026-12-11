@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "packages/cg" }, { "path": "packages/engine" }, { "path": "apps/worker" }]
+  "references": [{ "path": "packages/cg" }, { "path": "packages/engine" }, { "path": "packages/registry" }, { "path": "apps/worker" }]
 }

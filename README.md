@@ -10,10 +10,12 @@ publishes them onchain for Vanna to read.
 | --- | --- |
 | `packages/cg` | Typed CoinGecko onchain client: pools, OHLCV with paging, token info, holders, prices. Rate-limited, retries 429/5xx. |
 | `packages/engine` | Risk model: market data → LTV, liquidation threshold, bonus, supply cap. Replay: the flat 75% rule vs Risk Desk over a year of history. Both pure. |
+| `programs/risk_registry` | Anchor program: one `RiskParams` account per mint, written by the publisher key, read by lenders. |
+| `packages/registry` | TypeScript client for the program: addresses, instructions, account decoding. |
 | `apps/worker` | Ingest jobs that keep Postgres current, and the hourly params job that writes snapshots. |
 | `db/migrations` | Postgres schema: assets, pools, reserve history, candles, token info, snapshots. |
 
-Coming next: `programs/risk_registry` (Anchor), publisher, `apps/web`.
+Coming next: `apps/web`, and Vanna reading the registry by CPI (`demo_lender`).
 
 ## Run it
 
@@ -124,3 +126,43 @@ What this does and doesn't show:
 
 "Lent" depends on the demand assumption (0.2% of depth an hour), so compare the policies with each
 other, not with a real market.
+
+## The registry onchain
+
+`programs/risk_registry` (Anchor 1.2.2). Program id `4csoRiAHbF6o6wWPgCjyk5zrzqqbfNNPoyfc93poTvfi` is the dev key;
+run `anchor keys sync` to use your own.
+
+| Account | Seeds | Holds |
+| --- | --- | --- |
+| `Config` | `["config"]` | admin, publisher |
+| `RiskParams` | `["params", mint]` | listable, `ltv_bps`, `liq_threshold_bps`, `liq_bonus_bps`, `supply_cap` (base units), `inputs_hash`, `model_version`, `as_of`, `updated_at`, `sequence` |
+
+| Instruction | Who | What |
+| --- | --- | --- |
+| `initialize(publisher)` | program upgrade authority only | creates `Config`, so nobody can claim the registry between deploy and setup |
+| `set_publisher`, `set_admin` | admin | rotate keys (a multisig later) |
+| `upsert_params(input)` | publisher | writes a mint's set. Refuses: LTV not below threshold, threshold over 95%, bonus over 30%, a threshold where collateral can't pay the bonus, not-listable with LTV or cap above 0, `as_of` not newer than stored or in the future |
+| `check_loan(collateral, debt, max_age)` | anyone, by CPI | fails if not listable, stale, or over max LTV |
+| `check_deposit(total_after, max_age)` | anyone, by CPI | fails if not listable, stale, or over the supply cap |
+| `check_liquidatable(collateral, debt, max_age)` | anyone, by CPI | fails unless debt has reached the threshold. Works for delisted mints, so open positions can still be closed |
+
+The worker's `publish` step runs hourly after `params`. It sends a mint's latest snapshot when the
+numbers differ from onchain or the onchain set is over 6 hours old (so lenders' freshness checks keep
+passing), and records each transaction in `publications`. `inputs_hash` onchain is the snapshot's,
+so any published number can be traced to the exact candles behind it.
+
+### Run it locally
+
+```bash
+anchor build
+scripts/localnet.sh                         # local validator + program + stand-in mints, port 8899
+npm run test:chain                          # 9 tests against the deployed program (fresh ledger)
+solana-keygen new -o ~/.config/solana/riskdesk-publisher.json
+solana -u localhost airdrop 10 $(solana-keygen pubkey ~/.config/solana/riskdesk-publisher.json)
+# .env: RPC_URL=http://127.0.0.1:8899  PUBLISHER_KEYPAIR=~/.config/solana/riskdesk-publisher.json
+npm run registry:init -w @riskdesk/worker   # your CLI wallet (upgrade authority) becomes admin
+npm run params && npm run publish:params
+```
+
+On Surfpool instead: `surfpool start`, then `anchor deploy` and the last three steps. Surfpool forks
+mainnet, so the real mints are there and `localnet.sh`'s stand-ins aren't needed.

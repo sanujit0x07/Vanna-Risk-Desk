@@ -159,12 +159,14 @@ export function computeParams(input: EngineInputs, config: Partial<ModelConfig> 
     supplyCapUsd: listable ? capUsd : 0,
   };
 
+  const thresholdBps = bpsDown(Math.max(0, threshold));
   return {
     modelVersion: MODEL_VERSION,
     params: {
       listable,
-      ltvBps: listable ? bpsDown(ltv) : 0,
-      liqThresholdBps: bpsDown(Math.max(0, threshold)),
+      // Strictly below the threshold, as the registry requires (they only meet when D₉₉ is 0).
+      ltvBps: listable ? Math.min(bpsDown(ltv), thresholdBps - 1) : 0,
+      liqThresholdBps: thresholdBps,
       liqBonusBps: bps(bonus),
       supplyCap: listable ? toBaseUnits(capUsd / priceUsd, input.decimals) : "0",
     },

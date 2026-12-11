@@ -1,7 +1,8 @@
 import { ASSETS } from "./assets.js";
 import { computeAllParams } from "./jobs/computeParams.js";
 import { runReplays } from "./jobs/runReplay.js";
-import { cg as makeCg, db } from "./env.js";
+import { cg as makeCg, db, publisherEnv } from "./env.js";
+import { publishAll } from "./jobs/publishParams.js";
 import { discoverPools } from "./jobs/discoverPools.js";
 import { refreshReserves } from "./jobs/refreshReserves.js";
 import { seedAssets } from "./jobs/seedAssets.js";
@@ -76,10 +77,25 @@ async function replays() {
   }
 }
 
+/** Send the latest snapshots to the risk_registry program, when RPC_URL and PUBLISHER_KEYPAIR are set. */
+async function publish() {
+  const env = publisherEnv();
+  if (!env) {
+    console.log("[publish] skipped: set RPC_URL and PUBLISHER_KEYPAIR to publish onchain");
+    return;
+  }
+  const out = await step("publish", () => publishAll(db, env.rpcUrl, env.publisher, mints));
+  for (const r of out ?? []) {
+    const sym = ASSETS.find((a) => a.mint === r.mint)?.symbol ?? r.mint;
+    console.log(`  ${sym.padEnd(6)} ${r.action.padEnd(9)} ${r.reason}${r.signature ? `  ${r.signature.slice(0, 16)}…` : ""}`);
+  }
+}
+
 async function hourly() {
   await step("reserves", () => refreshReserves(db, cg));
   await step("candles:hour", () => syncCandles(db, cg, "hour"));
   await params();
+  await publish();
 }
 
 async function daily() {
@@ -94,6 +110,9 @@ if (cmd === "backfill") {
   await backfill();
   await params();
   await db.end();
+} else if (cmd === "publish") {
+  await publish();
+  await db.end();
 } else if (cmd === "replay") {
   await replays();
   await db.end();
@@ -103,6 +122,7 @@ if (cmd === "backfill") {
 } else if (cmd === "run") {
   await backfill();
   await params();
+  await publish();
   let lastDay = new Date().getUTCDate();
   setInterval(async () => {
     await hourly();
@@ -112,8 +132,8 @@ if (cmd === "backfill") {
       await daily();
     }
   }, 3_600_000);
-  console.log("worker running: hourly reserves + candles + params, daily pools + token info + replay");
+  console.log("worker running: hourly reserves + candles + params + publish, daily pools + token info + replay");
 } else {
-  console.log("usage: tsx src/cli.ts <backfill|params|replay|run>");
+  console.log("usage: tsx src/cli.ts <backfill|params|publish|replay|run>");
   process.exit(1);
 }
