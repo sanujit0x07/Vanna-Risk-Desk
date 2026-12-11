@@ -1,5 +1,6 @@
 import { ASSETS } from "./assets.js";
 import { computeAllParams } from "./jobs/computeParams.js";
+import { runReplays } from "./jobs/runReplay.js";
 import { cg as makeCg, db } from "./env.js";
 import { discoverPools } from "./jobs/discoverPools.js";
 import { refreshReserves } from "./jobs/refreshReserves.js";
@@ -36,8 +37,8 @@ async function backfill() {
   }
   await step("info", () => syncTokenInfo(db, cg, mints));
   await step("reserves", () => refreshReserves(db, cg));
-  await step("candles:hour", () => syncCandles(db, cg, "hour"));
-  await step("candles:day", () => syncCandles(db, cg, "day"));
+  await step("candles:hour", () => syncCandles(db, cg, "hour", true));
+  await step("candles:day", () => syncCandles(db, cg, "day", true));
 }
 
 /** Run the risk model for every mint, store snapshots, print a table. */
@@ -57,6 +58,24 @@ async function params() {
   }
 }
 
+/** Replay the flat 75% rule and Risk Desk over stored history, store the runs, print a table. */
+async function replays() {
+  const out = await step("replay", () => runReplays(db, mints));
+  if (!out) return;
+  const usd = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`.padStart(14);
+  const rate = (x: number) => `${(x * 100).toFixed(2)}%`.padStart(7);
+  console.log(`  ${"".padEnd(6)} ${"lent, flat 75%".padStart(14)} ${"bad debt".padStart(14)} ${"rate".padStart(7)} | ${"lent, Risk Desk".padStart(14)} ${"bad debt".padStart(14)} ${"rate".padStart(7)}`);
+  for (const a of ASSETS) {
+    const r = out[a.mint];
+    if (!r) continue;
+    const n = r.naive;
+    const d = r.riskDesk;
+    console.log(
+      `  ${a.symbol.padEnd(6)} ${usd(n.originatedUsd)} ${usd(n.badDebtUsd)} ${rate(n.badDebtRate)} | ${usd(d.originatedUsd)} ${usd(d.badDebtUsd)} ${rate(d.badDebtRate)}   ${r.hours}h, ${r.depthFromHistory}h stored depth`,
+    );
+  }
+}
+
 async function hourly() {
   await step("reserves", () => refreshReserves(db, cg));
   await step("candles:hour", () => syncCandles(db, cg, "hour"));
@@ -67,12 +86,16 @@ async function daily() {
   await step("discover", () => discoverPools(db, cg, mints));
   await step("info", () => syncTokenInfo(db, cg, mints));
   await step("candles:day", () => syncCandles(db, cg, "day"));
+  await replays();
 }
 
 const cmd = process.argv[2];
 if (cmd === "backfill") {
   await backfill();
   await params();
+  await db.end();
+} else if (cmd === "replay") {
+  await replays();
   await db.end();
 } else if (cmd === "params") {
   await params();
@@ -89,8 +112,8 @@ if (cmd === "backfill") {
       await daily();
     }
   }, 3_600_000);
-  console.log("worker running: hourly reserves + candles + params, daily pools + token info");
+  console.log("worker running: hourly reserves + candles + params, daily pools + token info + replay");
 } else {
-  console.log("usage: tsx src/cli.ts <backfill|params|run>");
+  console.log("usage: tsx src/cli.ts <backfill|params|replay|run>");
   process.exit(1);
 }

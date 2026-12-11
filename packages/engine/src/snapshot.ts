@@ -1,7 +1,7 @@
 import { sha256 } from "./hash.js";
 import type { EngineInputs } from "./types.js";
 import type { ModelConfig } from "./model.js";
-import { DEFAULT_CONFIG, MODEL_VERSION } from "./model.js";
+import { DEFAULT_CONFIG, MODEL_VERSION, usedCloses } from "./model.js";
 
 /**
  * What a snapshot stores as `inputs`: everything but the closes themselves, which
@@ -9,7 +9,7 @@ import { DEFAULT_CONFIG, MODEL_VERSION } from "./model.js";
  * Anyone can pull the same candles, rerun the model and get the same `inputs_hash`.
  */
 export function snapshotInputs(input: EngineInputs, config: Partial<ModelConfig> = {}) {
-  const closes = input.closes.filter((c) => c.ts <= input.asOf && c.c > 0);
+  const closes = usedCloses(input, config);
   return {
     modelVersion: MODEL_VERSION,
     config: { ...DEFAULT_CONFIG, ...config },

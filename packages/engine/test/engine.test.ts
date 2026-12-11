@@ -153,6 +153,17 @@ describe("computeParams", () => {
   });
 });
 
+describe("history window", () => {
+  it("reads only the last 90 days, so a year of history gives the same answer as 90 days", () => {
+    const year = walk(365, 0.01, 9);
+    const asOf = year.at(-1)!.ts;
+    const recent = year.filter((c) => c.ts > asOf - 90 * 86_400);
+    expect(computeParams(inputs({ closes: year }))).toEqual(computeParams(inputs({ closes: recent })));
+    expect(inputsHash(inputs({ closes: year }))).toBe(inputsHash(inputs({ closes: recent })));
+    expect(snapshotInputs(inputs({ closes: year })).closes.n).toBe(90 * 24);
+  });
+});
+
 describe("snapshot hash", () => {
   it("is stable and changes when any close changes", () => {
     const i = inputs();

@@ -1,5 +1,6 @@
 import type pg from "pg";
 import type { CoinGecko, Pool } from "@riskdesk/cg";
+import { DEFAULT_CONFIG } from "@riskdesk/engine";
 import { BACKFILL_DAYS, HISTORY_POOL_RANK, MIN_POOL_RESERVE_USD, POOLS_PER_MINT } from "../assets.js";
 
 /** Pick the deepest pools for each mint and store them ranked. Run on add, then daily. */
@@ -11,13 +12,17 @@ export async function discoverPools(db: pg.Pool, cg: CoinGecko, mints: string[])
       .filter((p) => p.baseMint === mint || p.quoteMint === mint);
     const pools = all.slice(0, POOLS_PER_MINT);
 
-    // If every deep pool is newer than the history window, also keep the deepest old one for prices.
-    const cutoff = Date.now() - BACKFILL_DAYS * 86_400_000;
-    const old = (p: Pool) => p.createdAt != null && Date.parse(p.createdAt) <= cutoff;
-    if (!pools.some(old)) {
-      const history = all.slice(POOLS_PER_MINT).find(old);
-      if (history) pools.push(history);
-    }
+    // If every deep pool is newer than the history window, also keep the deepest older one for
+    // prices: one with the full year if there is one, else one with the model's 90 days.
+    const olderThan = (days: number) => (p: Pool) =>
+      p.createdAt != null && Date.parse(p.createdAt) <= Date.now() - days * 86_400_000;
+    const rest = all.slice(POOLS_PER_MINT);
+    const year = olderThan(BACKFILL_DAYS);
+    const model = olderThan(DEFAULT_CONFIG.historyDays);
+    const history = !pools.some(year) && rest.find(year) ? rest.find(year)
+      : !pools.some(model) ? rest.find(model)
+      : undefined;
+    if (history) pools.push(history);
     picked[mint] = pools;
 
     for (const [i, p] of pools.entries()) {

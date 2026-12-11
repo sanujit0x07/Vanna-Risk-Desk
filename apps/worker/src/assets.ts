@@ -34,5 +34,8 @@ export const POOLS_PER_MINT = 3;
 export const HISTORY_POOL_RANK = POOLS_PER_MINT + 1;
 /** Ignore dust pools when picking the top ones. */
 export const MIN_POOL_RESERVE_USD = 10_000;
-/** History the engine and replay need. */
-export const BACKFILL_DAYS = 90;
+/**
+ * Hourly history kept. The model reads the last 90 days of it (its `historyDays`);
+ * the replay walks the whole year, so it covers real crashes.
+ */
+export const BACKFILL_DAYS = 365;

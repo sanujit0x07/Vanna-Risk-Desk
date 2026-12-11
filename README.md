@@ -9,11 +9,11 @@ publishes them onchain for Vanna to read.
 | Path | What it does |
 | --- | --- |
 | `packages/cg` | Typed CoinGecko onchain client: pools, OHLCV with paging, token info, holders, prices. Rate-limited, retries 429/5xx. |
-| `packages/engine` | Risk model: market data → LTV, liquidation threshold, bonus, supply cap. Pure, so the replay can rerun it at any past hour. |
+| `packages/engine` | Risk model: market data → LTV, liquidation threshold, bonus, supply cap. Replay: the flat 75% rule vs Risk Desk over a year of history. Both pure. |
 | `apps/worker` | Ingest jobs that keep Postgres current, and the hourly params job that writes snapshots. |
 | `db/migrations` | Postgres schema: assets, pools, reserve history, candles, token info, snapshots. |
 
-Coming next: replay backtest, `programs/risk_registry` (Anchor), `apps/web`.
+Coming next: `programs/risk_registry` (Anchor), publisher, `apps/web`.
 
 ## Run it
 
@@ -21,9 +21,10 @@ Coming next: replay backtest, `programs/risk_registry` (Anchor), `apps/web`.
 cp .env.example .env        # fill in CG_KEY and DATABASE_URL
 npm install
 npm run db:migrate          # safe to run again
-npm run backfill            # 90 days of hourly + daily candles for the starting tokens
+npm run backfill            # a year of hourly + daily candles for the starting tokens (~30s)
 npm run params              # run the model now and print each token's parameters
-npm run worker              # backfill, then hourly reserves/candles/params and daily pools/info
+npm run replay              # replay the flat 75% rule and Risk Desk over the stored year
+npm run worker              # backfill, then hourly reserves/candles/params and daily pools/info/replay
 npm test
 ```
 
@@ -35,19 +36,20 @@ npm test
 | --- | --- | --- |
 | discover | `/onchain/networks/solana/tokens/{mint}/pools` | on start, daily |
 | reserves | `/onchain/networks/solana/pools/multi/{pools}` | hourly (also writes `pool_reserves`) |
-| candles | `/onchain/networks/solana/pools/{pool}/ohlcv/{hour,day}` | hourly append; first run pages back 90 days |
+| candles | `/onchain/networks/solana/pools/{pool}/ohlcv/{hour,day}` | hourly append; backfill pages back 365 days |
 | info | `/onchain/networks/solana/tokens/{mint}/info`, `/top_holders` | daily |
 
 The top 3 pools per mint (reserve ≥ $10K) are kept, and depth sums them. Volatility comes
-from whichever kept pool has the most hourly history. When all three are newer than 90 days
-(SOL's deepest pools often are), the deepest older pool is kept as well, at rank 4, for prices only. Candles are priced in the token itself (`token={mint}`),
+from whichever kept pool has the most hourly history. When none of the three has a year of
+history (SOL's deepest pools are often days old), the deepest older pool is kept as well, at rank 4,
+for prices only: one with a year if there is one, else one with 90 days. Candles are priced in the token itself (`token={mint}`),
 so it doesn't matter which side of the pool the token is on.
 
 Starting tokens (from Vanna's Solana collateral list) are in `apps/worker/src/assets.ts`.
 
 ## The risk model
 
-`packages/engine/src/model.ts`, version `rd-0.1.0`. From 90 days of hourly closes, pool depth and holder data:
+`packages/engine/src/model.ts`, version `rd-0.1.0`. From the last 90 days of hourly closes (older ones are ignored), pool depth and holder data:
 
 | Output | Rule |
 | --- | --- |
@@ -65,3 +67,60 @@ case LTV and cap are 0, and threshold and bonus stay so existing positions can s
 Each run writes a row to `snapshots`: the parameters, the reasons, and the inputs (pools, token
 info, config, and the candle range with its own hash). `inputs_hash` is the SHA-256 of those
 inputs, so anyone can pull the same candles, rerun the model and check a number.
+
+## The replay
+
+`packages/engine/src/replay.ts`. Walks each token's stored history hour by hour under two
+policies and counts the bad debt each would have left:
+
+- **Flat 75%**: 75% max LTV, 80% threshold, no supply cap, as a lender without a risk model might set it.
+- **Risk Desk**: the model rerun every hour on the 90 days before that hour only, so it never sees the
+  future. Open loans follow the current threshold, as they would reading the registry.
+
+Both face the same borrowers (`DEFAULT_MARKET`): each hour, collateral worth 0.2% of pool depth
+arrives and borrows the maximum. Nobody tops up, and loans are repaid after 7 days unless liquidated.
+A loan is liquidated when the hour's low reaches its threshold. One hour later its collateral is
+sold at the lower of the liquidation price and that hour's close. Everything liquidated in the
+same hour is sold together into the pools (constant-product, half the depth on the token side).
+Whatever the sale doesn't cover is bad debt. The first 30 days are warm-up.
+
+Pool depth comes from `pool_reserves` where stored, otherwise today's depth scaled by
+√(price then / price now). Token info (authorities, holders) has no history, so today's is used
+throughout. Each run is stored in `replay_runs` with hourly series for the chart and an `inputs_hash`.
+
+### Results, Dec 11 2026
+
+About 11 months of hourly data for WIF, JUP and POPCAT, and 6.5 months for SOL and BOME (their
+oldest usable pools date from May 2026).
+
+| Token | Lent, flat 75% | Bad debt | Rate | Lent, Risk Desk | Bad debt | Liquidations, flat → Risk Desk |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SOL | $37.7B | $148.9M | 0.39% | $4.79B | $0 | 2,130 → 425 |
+| BOME | $70.2M | $301K | 0.43% | $7.26M | $0 | 2,745 → 304 |
+| WIF | $51.9M | $724K | 1.40% | $6.60M | $0 | 5,309 → 691 |
+| JUP | $23.9M | $100K | 0.42% | $2.41M | $0 | 4,716 → 541 |
+| POPCAT | $41.5M | $511K | 1.23% | $5.35M | $0 | 5,392 → 684 |
+
+What this does and doesn't show:
+
+- **In this history, bad debt came from crowded exits, not price gaps.** With demand 100× smaller,
+  neither policy loses anything. The flat rule loses money because it lets more collateral in than
+  the pools can absorb when it all gets liquidated together.
+- **So the supply cap does most of the work.** With its cap removed, Risk Desk still loses money on
+  SOL (2.10%), WIF (0.85%) and POPCAT (0.91%). On SOL that's more than the flat rule's 0.39%, because
+  its higher threshold (83% vs 80%) leaves less room for slippage. No gap in this year was big enough
+  to test LTV and threshold on their own.
+- **Risk Desk liquidates fewer borrowers.** Given exactly the same loans (tiny demand, so the cap never
+  binds), it liquidates a third to two-thirds as many as the flat rule (WIF 2,518 vs 5,309; SOL 1,426 vs 2,130).
+- **The cap is conservative.** It is full in about 90% of hours. The cap assumes half of all supply
+  is liquidated at once (`stressLiquidatedShare`). Lower that and Risk Desk lends more:
+
+| `stressLiquidatedShare` | Lent, as a share of the flat rule | Bad debt rate |
+| --- | --- | --- |
+| 0.5 (default) | 10–13% | 0% |
+| 0.25 | 20–25% | 0%, SOL 0.01% |
+| 0.1 | 46–58% | up to 0.92% (SOL) |
+| 0.05 | 67–100% | up to 1.93% (SOL) |
+
+"Lent" depends on the demand assumption (0.2% of depth an hour), so compare the policies with each
+other, not with a real market.

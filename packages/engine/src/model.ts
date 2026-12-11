@@ -8,6 +8,8 @@ export interface ModelConfig {
   liqHorizonHours: number;
   /** Hours a liquidator holds seized tokens before selling them. */
   bonusHorizonHours: number;
+  /** Days of history the model reads, ending at asOf. Older closes are ignored. */
+  historyDays: number;
   /** Days of hourly returns used for sigma. */
   sigmaWindowDays: number;
   /** Less history than this and the token is not listable. */
@@ -37,6 +39,7 @@ export interface ModelConfig {
 export const DEFAULT_CONFIG: ModelConfig = {
   liqHorizonHours: 24,
   bonusHorizonHours: 1,
+  historyDays: 90,
   sigmaWindowDays: 30,
   minHistoryDays: 30,
   minDepthUsd: 250_000,
@@ -52,6 +55,12 @@ export const DEFAULT_CONFIG: ModelConfig = {
   maxLtv: 0.85,
   maxThreshold: 0.9,
 };
+
+/** The closes the model reads: positive, within `historyDays` before asOf, none after it. */
+export function usedCloses(input: Pick<EngineInputs, "closes" | "asOf">, config: Partial<ModelConfig> = {}) {
+  const from = input.asOf - (config.historyDays ?? DEFAULT_CONFIG.historyDays) * 86_400;
+  return input.closes.filter((c) => c.ts > from && c.ts <= input.asOf && c.c > 0);
+}
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const bps = (x: number) => Math.round(x * 10_000);
@@ -90,7 +99,7 @@ export function computeParams(input: EngineInputs, config: Partial<ModelConfig> 
   const cfg = { ...DEFAULT_CONFIG, ...config };
   const reasons: string[] = [];
 
-  const closes = input.closes.filter((c) => c.ts <= input.asOf && c.c > 0);
+  const closes = usedCloses(input, cfg);
   const last = closes.at(-1);
   const priceUsd = last?.c ?? 0;
   const historyDays = closes.length ? (closes.at(-1)!.ts - closes[0]!.ts) / 86_400 : 0;

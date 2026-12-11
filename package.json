@@ -9,7 +9,8 @@
     "db:migrate": "npm run migrate -w @riskdesk/worker",
     "worker": "npm run start -w @riskdesk/worker",
     "backfill": "npm run backfill -w @riskdesk/worker",
-    "params": "npm run params -w @riskdesk/worker"
+    "params": "npm run params -w @riskdesk/worker",
+    "replay": "npm run replay -w @riskdesk/worker"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
