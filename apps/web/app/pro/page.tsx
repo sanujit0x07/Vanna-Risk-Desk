@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ReplayCharts } from "@/components/ReplayCharts";
 import { ParamsTable, type ParamsRow } from "@/components/ParamsTable";
@@ -6,6 +7,20 @@ import { day, pct, usd } from "@/lib/format";
 import { Stat } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Parameters and proof",
+  description: "Per-token lending parameters from the Risk Desk model, the onchain registry that holds them, and a year-long replay against a flat 75% LTV rule.",
+  alternates: { canonical: "/pro" },
+  openGraph: {
+    type: "website",
+    siteName: "Risk Desk",
+    url: "/pro",
+    title: "Parameters and proof · Risk Desk",
+    description: "Per-token lending parameters, the onchain registry that holds them, and a year-long replay against a flat 75% LTV rule.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Risk Desk by Vanna" }],
+  },
+};
 
 export default async function ProPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const tokens = await getTokens();

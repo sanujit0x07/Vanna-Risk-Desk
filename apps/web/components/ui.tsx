@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
+import LOGOS from "@/lib/token-logos.json";
 
-/** A plain monogram for a token: no logos are fetched, so nothing here depends on a third-party image host. */
+/** Token logo from the app's own copy of Vanna's token art; a monogram where there is none. Nothing loads from a third party. */
 export function TokenMark({ symbol, size = 28 }: { symbol: string; size?: number }) {
+  const file = (LOGOS as Record<string, string>)[symbol];
+  if (file) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={`/tokens/${file}`} alt="" width={size} height={size} className="shrink-0 rounded-full bg-surface object-cover" style={{ width: size, height: size }} />;
+  }
   return (
     <span
       aria-hidden
@@ -9,6 +15,20 @@ export function TokenMark({ symbol, size = 28 }: { symbol: string; size?: number
       style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
     >
       {symbol.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+/** Vanna's mark with the Risk Desk wordmark. */
+export function Logo() {
+  return (
+    <span className="flex items-center gap-2.5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/vanna-mark.svg" alt="" width={32} height={32} className="size-8" />
+      <span className="flex flex-col leading-tight">
+        <span className="text-[16px] font-semibold tracking-tight">Risk Desk</span>
+        <span className="text-[11px] text-paragraph">by Vanna</span>
+      </span>
     </span>
   );
 }

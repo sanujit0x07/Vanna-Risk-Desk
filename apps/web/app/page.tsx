@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { Bag, type BagToken } from "@/components/Bag";
 import { getDayDrawdowns, getReplaySummaries, getTokens } from "@/lib/data";
 import { utc } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: { absolute: "Risk Desk by Vanna: borrow against your bag" },
+  description: "See what you could borrow against each Solana token you hold, the price that would liquidate you, and how often a fall that size has happened.",
+};
 
 export default async function MyBagPage() {
   const [tokens, replays] = await Promise.all([getTokens(), getReplaySummaries()]);

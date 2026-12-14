@@ -4,6 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { amount, pct, price, usd } from "@/lib/format";
 import { Status, statusOf } from "./Status";
 import { ListBadge, SearchBox, Segments, Stat, TokenMark } from "./ui";
+import { HfFace } from "./mascot/hf-face";
+import { EmptyChameleon } from "./mascot/empty-chameleon";
+
+/**
+ * Vanna's chameleon reads a health factor whose liquidation line is 1.10. Risk Desk's is 1.00 (collateral × threshold ÷ debt),
+ * so the value is scaled to put both lines on the same skin colour.
+ */
+const faceHf = (collateral: number, threshold: number, debt: number) => (debt > 0 ? ((collateral * threshold) / debt) * 1.1 : null);
+const hfText = (collateral: number, threshold: number, debt: number) => (debt > 0 ? ((collateral * threshold) / debt).toFixed(2) : "none");
 
 export interface BagToken {
   mint: string;
@@ -273,6 +282,7 @@ export function Bag({ tokens, demoWallet }: { tokens: BagToken[]; demoWallet: st
             />
           ) : (
             <div className="rounded-2xl border border-dashed border-input bg-surface/60 px-6 py-10 text-center">
+              <EmptyChameleon module="margin" width={104} className="mx-auto mb-4" />
               <p className="text-[16px] font-semibold">Plan a loan</p>
               <p className="mt-1 text-[14px] text-paragraph">Enter an amount for a listable token, or check a wallet, and pick a row.</p>
             </div>
@@ -348,8 +358,16 @@ function Planner({ token: t, tokens: held, onOpen }: { token: BagToken; tokens: 
           </div>
           <div>
             <dt className="text-[12px] font-semibold text-paragraph">After a {pct(fall, 0)} fall</dt>
-            <dd className="mt-2">
-              <Status status={status} />
+            <dd className="mt-2 flex items-center gap-3">
+              <HfFace
+                hf={faceHf(held * after, t.threshold, borrow)}
+                size={44}
+                label={`Health ${hfText(held * after, t.threshold, borrow)} after a ${pct(fall, 0)} fall`}
+              />
+              <span className="flex flex-col gap-0.5">
+                <Status status={status} />
+                <span className="num text-[12px] text-paragraph">Health {hfText(held * after, t.threshold, borrow)}</span>
+              </span>
             </dd>
             <dd className="mt-1 text-[12px] text-paragraph">
               LTV {pct(borrow > 0 ? borrow / (held * after) : 0)} against a {pct(t.threshold)} threshold
@@ -443,7 +461,10 @@ function PaperLoans({ loans, tokens, onClose }: { loans: PaperLoan[]; tokens: Ba
                   <td className="num px-4 py-3 text-right">{price(now)}</td>
                   <td className="num px-4 py-3 text-right">{price(liq)}</td>
                   <td className="px-4 py-3">
-                    <Status status={statusOf(l.debt, l.tokens * now, l.threshold)} />
+                    <span className="inline-flex items-center gap-2">
+                      <HfFace hf={faceHf(l.tokens * now, l.threshold, l.debt)} size={28} label={`Health ${hfText(l.tokens * now, l.threshold, l.debt)}`} />
+                      <Status status={statusOf(l.debt, l.tokens * now, l.threshold)} />
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button type="button" onClick={() => onClose(l.id)} className="text-[12px] font-semibold text-paragraph hover:text-ink">
