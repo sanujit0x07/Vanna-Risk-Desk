@@ -24,7 +24,7 @@ export default async function MyBagPage() {
   return (
     <div className="space-y-10">
       <div className="max-w-2xl">
-        <h1 className="text-[34px] leading-[51px] font-semibold">Borrow against your bag</h1>
+        <h1 className="text-[28px] leading-[42px] font-semibold sm:text-[34px] sm:leading-[51px]">Borrow against your bag</h1>
         <p className="mt-2 text-[16px] leading-6 text-paragraph">
           See what you could borrow against each token, the price that would liquidate you, and how often a fall that size
           has happened in a day. Parameters as of {utc(asOf)}.

@@ -3,6 +3,7 @@ import { ReplayCharts } from "@/components/ReplayCharts";
 import { ParamsTable, type ParamsRow } from "@/components/ParamsTable";
 import { getOnchain, getReplay, getTokens, type ReplaySummary } from "@/lib/data";
 import { day, pct, usd } from "@/lib/format";
+import { Stat } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -47,16 +48,26 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
   const selected = tokens.find((t) => t.symbol === token?.toUpperCase()) ?? tokens[0];
   const replay = selected ? await getReplay(selected.mint) : null;
   const modelVersion = tokens[0]?.modelVersion ?? "";
+  const listable = rows.filter((r) => r.listable).length;
+  const inSync = rows.filter((r) => r.chain.state === "match").length;
+  const capTotal = rows.reduce((s, r) => s + (r.listable ? r.capUsd : 0), 0);
 
   return (
-    <div className="space-y-14">
+    <div className="space-y-10">
       <div className="max-w-2xl">
-        <h1 className="text-[34px] leading-[51px] font-semibold">Parameters and proof</h1>
+        <h1 className="text-[28px] leading-[42px] font-semibold sm:text-[34px] sm:leading-[51px]">Parameters and proof</h1>
         <p className="mt-2 text-[16px] leading-6 text-paragraph">
           What the model sets for each token, whether the onchain registry holds the same numbers, and how those numbers
           would have done over the past year against a flat 75% rule. Model {modelVersion}.
         </p>
       </div>
+
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        <Stat label="Tokens scored" value={rows.length} note={`Model ${modelVersion}`} />
+        <Stat label="Listable" value={listable} note={`${rows.length - listable} refused`} accent />
+        <Stat label="Registry in sync" value={onchain ? `${inSync}/${rows.length}` : "–"} note={onchain ? "Onchain matches the model" : "RPC unreachable"} />
+        <Stat label="Total supply caps" value={usd(capTotal)} note="Across listable tokens" />
+      </dl>
 
       <section aria-labelledby="params">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -70,7 +81,7 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
         <ParamsTable rows={rows} />
       </section>
 
-      <section aria-labelledby="replay">
+      <section aria-labelledby="replay" id="replay" className="scroll-mt-24">
         <h2 id="replay" className="text-[20px] font-semibold">
           Replay
         </h2>
@@ -89,7 +100,7 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
                 scroll={false}
                 aria-current={on ? "true" : undefined}
                 className={`h-9 rounded-lg border px-4 text-[14px] leading-9 font-semibold ${
-                  on ? "border-violet-500 bg-violet-50 text-violet-700" : "border-input bg-white text-ink hover:border-violet-500"
+                  on ? "border-violet-500 bg-violet-50 text-violet-700" : "border-input bg-surface text-ink hover:border-violet-500"
                 }`}
               >
                 {t.symbol}
@@ -146,7 +157,7 @@ function Tiles({ flat, rd }: { flat: ReplaySummary; rd: ReplaySummary }) {
   return (
     <dl className="mt-4 grid gap-4 md:grid-cols-3">
       {tiles.map((t) => (
-        <div key={t.label} className="rounded-2xl border border-line bg-white p-5">
+        <div key={t.label} className="rounded-2xl border border-line bg-surface p-5">
           <dt className="text-[12px] font-semibold text-paragraph">{t.label}</dt>
           <dd className="mt-3 space-y-3">
             <TileRow name="Flat 75%" color="#FC5457" value={t.flat} note={t.flatNote} />

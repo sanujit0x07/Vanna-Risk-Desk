@@ -1,40 +1,87 @@
 @import "tailwindcss";
 @import "@fontsource-variable/plus-jakarta-sans";
 
-/* Vanna brand tokens (brand guidelines v1.0). Only these colors are used in the app. */
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Vanna brand tokens (brand guidelines v1.0). Components use these names only, so light and dark swap in one place. */
+@theme inline {
   --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --color-ink: #1f1f1f;
-  --color-paragraph: #4b5563;
-  --color-placeholder: #9ca3af;
-  --color-line: #e5e7eb;
-  --color-input: #d1d5db;
-  --color-muted: #f3f4f6;
-  --color-head: #111827;
-  --color-platinum: #f7f7f7;
+  --color-ink: var(--rd-ink);
+  --color-paragraph: var(--rd-paragraph);
+  --color-placeholder: var(--rd-placeholder);
+  --color-line: var(--rd-line);
+  --color-input: var(--rd-input);
+  --color-muted: var(--rd-muted);
+  --color-head: var(--rd-head);
+  --color-platinum: var(--rd-platinum);
+  --color-surface: var(--rd-surface);
 
-  --color-violet-50: #f1ebfd;
+  --color-violet-50: var(--rd-violet-50);
   --color-violet-100: #d3c2f7;
   --color-violet-500: #703ae6;
-  --color-violet-600: #6635d1;
-  --color-violet-700: #5029a3;
+  --color-violet-600: var(--rd-violet-600);
+  --color-violet-700: var(--rd-violet-700);
 
-  --color-red-50: #feeeee;
+  --color-red-50: var(--rd-red-50);
   --color-red-500: #fc5457;
-  --color-red-700: #b33c3e;
+  --color-red-700: var(--rd-red-700);
 
-  --color-blue-50: #ebfcfd;
-  --color-blue-800: #1c7c83;
+  --color-blue-50: var(--rd-blue-50);
+  --color-blue-800: var(--rd-blue-800);
 
   --color-gray-500: #777777;
+}
+
+:root {
+  color-scheme: light;
+  --rd-ink: #1f1f1f;
+  --rd-paragraph: #4b5563;
+  --rd-placeholder: #9ca3af;
+  --rd-line: #e5e7eb;
+  --rd-input: #d1d5db;
+  --rd-muted: #f3f4f6;
+  --rd-head: #111827;
+  --rd-platinum: #f7f7f7;
+  --rd-surface: #ffffff;
+  --rd-violet-50: #f1ebfd;
+  --rd-violet-600: #6635d1;
+  --rd-violet-700: #5029a3;
+  --rd-red-50: #feeeee;
+  --rd-red-700: #b33c3e;
+  --rd-blue-50: #ebfcfd;
+  --rd-blue-800: #1c7c83;
+}
+
+/* Dark: Vanna gray-900 base, gray-800 surfaces, violet lifted for contrast on dark. */
+.dark {
+  color-scheme: dark;
+  --rd-ink: #f4f4f4;
+  --rd-paragraph: #a9a9a9;
+  --rd-placeholder: #777777;
+  --rd-line: #2c2c2c;
+  --rd-input: #3a3a3a;
+  --rd-muted: #242424;
+  --rd-head: #0a0a0a;
+  --rd-platinum: #111111;
+  --rd-surface: #1a1a1a;
+  --rd-violet-50: #2a1f45;
+  --rd-violet-600: #9f7bee;
+  --rd-violet-700: #bda4f4;
+  --rd-red-50: #3a1d1e;
+  --rd-red-700: #fd8c8e;
+  --rd-blue-50: #12302f;
+  --rd-blue-800: #5be8f1;
 }
 
 @layer base {
   html {
     color: var(--color-ink);
     background: var(--color-platinum);
+  }
+  body {
+    transition: background-color 0.2s, color 0.2s;
   }
   body {
     font-family: var(--font-sans);
@@ -67,7 +114,32 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Range inputs in brand violet. */
+/* Range inputs: violet fill up to the thumb (set by --fill), theme-aware track. */
 input[type="range"] {
-  accent-color: var(--color-violet-500);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #703ae6 var(--fill, 50%), var(--rd-line) var(--fill, 50%));
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #703ae6;
+  border: 3px solid var(--rd-surface);
+  box-shadow: 0 0 0 1px #703ae6;
+  transition: transform 0.15s;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #703ae6;
+  border: 3px solid var(--rd-surface);
 }

@@ -7,9 +7,9 @@ import { day, pct, price, usd } from "@/lib/format";
 // Series colors, checked with the dataviz palette validator (light surface). Text never wears them.
 const FLAT = "#FC5457";
 const RD = "#703AE6";
-const PRICE = "#4B5563";
-const GRID = "#E5E7EB";
-const AXIS_TEXT = "#4B5563";
+const PRICE = "var(--rd-paragraph)";
+const GRID = "var(--rd-line)";
+const AXIS_TEXT = "var(--rd-paragraph)";
 
 const H = 132;
 const M = { top: 10, right: 92, bottom: 6, left: 64 };
@@ -99,7 +99,7 @@ export function ReplayCharts({ symbol, series }: { symbol: string; series: Repla
   };
 
   return (
-    <div className="mt-6 rounded-2xl border border-line bg-white p-5 md:p-6">
+    <div className="mt-6 rounded-2xl border border-line bg-surface p-5 md:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <ul className="flex gap-5 text-[14px]" aria-label="Legend">
           <li className="flex items-center gap-2">
@@ -216,15 +216,15 @@ function PanelChart(props: {
           />
         ))}
         {ends.map(({ l, y: ly }) => (
-          <text key={l.name} x={width - M.right + 8} y={ly} dy="0.32em" fontSize={12} fill="#1F1F1F">
+          <text key={l.name} x={width - M.right + 8} y={ly} dy="0.32em" fontSize={12} fill="var(--rd-ink)">
             {l.label}
           </text>
         ))}
         {hover !== null && (
           <g>
-            <line x1={x(hover)} x2={x(hover)} y1={M.top} y2={H - M.bottom} stroke="#1F1F1F" strokeWidth={1} />
+            <line x1={x(hover)} x2={x(hover)} y1={M.top} y2={H - M.bottom} stroke="var(--rd-ink)" strokeWidth={1} />
             {panel.lines.map((l) => (
-              <circle key={l.name} cx={x(hover)} cy={y(l.values[hover]!)} r={4} fill={l.color} stroke="#fff" strokeWidth={2} />
+              <circle key={l.name} cx={x(hover)} cy={y(l.values[hover]!)} r={4} fill={l.color} stroke="var(--rd-surface)" strokeWidth={2} />
             ))}
           </g>
         )}
@@ -259,7 +259,7 @@ function Tooltip({ series, i, left, width }: { series: ReplaySeries; i: number; 
   return (
     <div
       role="status"
-      className="pointer-events-none absolute top-6 z-10 rounded-xl border border-line bg-white p-3 text-[12px] shadow-card"
+      className="pointer-events-none absolute top-6 z-10 rounded-xl border border-line bg-surface p-3 text-[12px] shadow-card"
       style={{ width: W, left: flip ? left - 16 - W : left + 16 }}
     >
       <div className="mb-2 font-semibold">
