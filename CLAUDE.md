@@ -25,8 +25,8 @@ share card/Blink, and `demo_lender` (a lender program that reads the registry by
   stables), RWAs (more xStocks, XAUt0, USDY, syrupUSDC), long tail, and trending tokens.
 - Pool filter: a pool counts only with 24h volume ≥ 2% of reserves and ≥ 7 days of age. SOL had
   fake MONERO/SOL pools reporting $1.8B; its depth is now $28M and cap $992K.
-- Stale: the README "Results, Dec 11" table and `tweet-assets/` still use the old SOL numbers
-  ($148.9M bad debt). The current replay has SOL flat 75% at $998K bad debt (0.42%), Risk Desk $0.
+- README results refreshed Dec 14 (45 tokens: flat 75% $14.6M bad debt, Risk Desk $0; SOL $5.55M vs $0).
+  `tweet-assets/` still uses the old SOL numbers.
 - Next: add "Risk Desk recommends" columns to Vanna's analytics Collateral view
   (`Vanna_Finance_Backend`, `apps/solana/components/analytics/views/collateral.tsx`), fed by this
   app's `/api/params`, run locally. Vanna core program on the fork: `H37YVBG3eGtz89ofd7iDLc2PJgn12778392XeU2QJcGC`
@@ -36,6 +36,9 @@ share card/Blink, and `demo_lender` (a lender program that reads the registry by
 
 ## Update (Dec 14, later)
 
+- Hosted: Rohit's port inside Vanna's app at `test.longtail.vanna.finance/risk-analytics`
+  (branch `vanna-long-tail`). This repo's UI is offered to it as `docs/vanna/*.patch` (see `docs/UI.md`);
+  do not push UI changes into Vanna's repo, the team adopts them.
 - Handover doc for Rohit: `docs/HANDOVER.md` (what was built, how it helps Vanna, the Vanna
   integration, contracts, setup). Read it after the README.
 - Vanna integration lives in `vannafinance/Vanna_Finance_Backend` on `feat/risk-desk-collateral`:

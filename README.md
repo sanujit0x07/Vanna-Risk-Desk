@@ -113,18 +113,31 @@ Pool depth comes from `pool_reserves` where stored, otherwise today's depth scal
 √(price then / price now). Token info (authorities, holders) has no history, so today's is used
 throughout. Each run is stored in `replay_runs` with hourly series for the chart and an `inputs_hash`.
 
-### Results, Dec 11 2026
+### Results, Dec 14 2026
 
-About 11 months of hourly data for WIF, JUP and POPCAT, and 6.5 months for SOL and BOME (their
-oldest usable pools date from May 2026).
+All 45 tokens, about a year of hourly data each (less for younger tokens). The flat rule lost money
+on every one: $14.6M of bad debt on $1.51B lent. Risk Desk lost $0 on all 45. The twelve biggest
+losses under the flat rule:
 
 | Token | Lent, flat 75% | Bad debt | Rate | Lent, Risk Desk | Bad debt | Liquidations, flat → Risk Desk |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SOL | $37.7B | $148.9M | 0.39% | $4.79B | $0 | 2,130 → 425 |
-| BOME | $70.2M | $301K | 0.43% | $7.26M | $0 | 2,745 → 304 |
-| WIF | $51.9M | $724K | 1.40% | $6.60M | $0 | 5,309 → 691 |
-| JUP | $23.9M | $100K | 0.42% | $2.41M | $0 | 4,716 → 541 |
-| POPCAT | $41.5M | $511K | 1.23% | $5.35M | $0 | 5,392 → 684 |
+| SOL | $567.2M | $5.55M | 0.98% | $73.1M | $0 | 3,877 → 680 |
+| TRUMP | $88.2M | $1.97M | 2.23% | $7.56M | $0 | 5,563 → 763 |
+| WIF | $51.3M | $680K | 1.32% | $6.50M | $0 | 5,281 → 697 |
+| Fartcoin | $81.7M | $542K | 0.66% | $13.4M | $0 | 5,740 → 758 |
+| QQQx | $18.5M | $534K | 2.89% | $1.36M | $0 | 1,224 → 335 |
+| CRCLx | $50.9M | $491K | 0.96% | not listed | $0 | 4,757 → 0 |
+| POPCAT | $40.6M | $487K | 1.20% | $5.26M | $0 | 5,319 → 694 |
+| PNUT | $28.8M | $443K | 1.54% | $2.57M | $0 | 5,116 → 534 |
+| TSLAx | $23.9M | $432K | 1.81% | not listed | $0 | 2,659 → 0 |
+| RAY | $101.7M | $372K | 0.37% | $8.54M | $0 | 4,362 → 523 |
+| JitoSOL | $34.4M | $357K | 1.04% | not listed | $0 | 3,773 → 0 |
+| BOME | $70.8M | $300K | 0.42% | $7.39M | $0 | 2,761 → 305 |
+
+"Not listed" tokens are refused by the model (mint authority set, or concentrated holders), so Risk
+Desk lends nothing against them. JitoSOL, TSLAx and CRCLx are issuer-backed; whether to exempt
+known issuers is an open decision (`docs/HANDOVER.md`). The notes below were written for the
+Dec 11 run on five tokens and have not been re-run since.
 
 What this does and doesn't show:
 
@@ -191,6 +204,9 @@ On Surfpool instead: `surfpool start`, then `anchor deploy` and the last three s
 mainnet, so the real mints are there and `localnet.sh`'s stand-ins aren't needed.
 
 ## The app
+
+Screens, features and how Vanna can adopt the UI: `docs/UI.md`. Handover for the team:
+`docs/HANDOVER.md`.
 
 ```bash
 npm run dev -w @riskdesk/web                # http://localhost:3000

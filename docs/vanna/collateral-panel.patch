@@ -1,0 +1,401 @@
+From ac00bb8d62fb4522ec31b034ad7c4602fdfa344d Mon Sep 17 00:00:00 2001
+From: sanujit0x07 <243324276+sanujit0x07@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 13:50:49 +0530
+Subject: [PATCH 1/2] Show Risk Desk's recommended parameters on the Collateral
+ view
+
+A server route reads Risk Desk's /api/params from RISK_DESK_URL (unset
+means the columns stay empty and say so) and the Collateral table gains
+four advisory columns per asset, matched by mint: listable, max LTV and
+liquidation threshold, liquidator bonus, and supply cap. Nothing here
+changes on-chain settings.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../api/solana/analytics/risk-desk/route.ts   | 57 +++++++++++++++++++
+ .../solana/components/analytics/analytics.css |  5 ++
+ .../components/analytics/views/collateral.tsx | 22 ++++++-
+ apps/solana/hooks/use-analytics.ts            | 11 ++++
+ apps/solana/lib/analytics/definitions.ts      |  1 +
+ apps/solana/lib/analytics/server/store.ts     |  4 +-
+ 6 files changed, 96 insertions(+), 4 deletions(-)
+ create mode 100644 apps/solana/app/api/solana/analytics/risk-desk/route.ts
+
+diff --git a/apps/solana/app/api/solana/analytics/risk-desk/route.ts b/apps/solana/app/api/solana/analytics/risk-desk/route.ts
+new file mode 100644
+index 0000000..1379511
+--- /dev/null
++++ b/apps/solana/app/api/solana/analytics/risk-desk/route.ts
+@@ -0,0 +1,57 @@
++import { jsonResponse } from "@sol/lib/solana/server/json";
++import { fetchWithTimeout } from "@sol/lib/async";
++
++export const runtime = "nodejs";
++export const dynamic = "force-dynamic";
++
++/** One token's recommended parameters, as the Risk Desk app computes them. Bps are basis points; supplyCap is base units. */
++export interface RiskDeskParams {
++  mint: string;
++  symbol: string;
++  decimals: number;
++  listable: boolean;
++  ltvBps: number;
++  liqThresholdBps: number;
++  liqBonusBps: number;
++  supplyCap: string;
++  reasons: string[];
++  asOf: number;
++  modelVersion: string;
++  /** The same parameters are held by the risk_registry program on the Risk Desk chain. */
++  onchain: boolean;
++}
++
++export type RiskDeskResponse =
++  | { connected: false; reason: "not-configured" | "unreachable" }
++  | { connected: true; source: string; tokens: RiskDeskParams[] };
++
++interface Upstream {
++  tokens: { mint: string; symbol: string; decimals: number; params: Omit<RiskDeskParams, "mint" | "symbol" | "decimals" | "reasons" | "asOf" | "modelVersion" | "onchain">; reasons: string[]; asOf: number; modelVersion: string }[];
++  onchain: Record<string, { ltvBps: number; liqThresholdBps: number; liqBonusBps: number; supplyCap: string; listable: boolean } | null> | null;
++}
++
++/**
++ * GET /api/solana/analytics/risk-desk - Risk Desk's recommended lending parameters per mint, read server-side from
++ * the Risk Desk app named by RISK_DESK_URL (e.g. http://localhost:3001). Unset means the columns stay empty.
++ */
++export async function GET() {
++  const base = process.env.RISK_DESK_URL?.replace(/\/+$/, "");
++  if (!base) return jsonResponse({ connected: false, reason: "not-configured" } satisfies RiskDeskResponse);
++  try {
++    const res = await fetchWithTimeout(`${base}/api/params`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
++    if (!res.ok) throw new Error(String(res.status));
++    const up = (await res.json()) as Upstream;
++    const tokens = up.tokens.map((t): RiskDeskParams => {
++      const o = up.onchain?.[t.mint];
++      const p = t.params;
++      return {
++        mint: t.mint, symbol: t.symbol, decimals: t.decimals, listable: p.listable, ltvBps: p.ltvBps, liqThresholdBps: p.liqThresholdBps,
++        liqBonusBps: p.liqBonusBps, supplyCap: p.supplyCap, reasons: t.reasons, asOf: t.asOf, modelVersion: t.modelVersion,
++        onchain: !!o && o.listable === p.listable && o.ltvBps === p.ltvBps && o.liqThresholdBps === p.liqThresholdBps && o.liqBonusBps === p.liqBonusBps && o.supplyCap === p.supplyCap,
++      };
++    });
++    return jsonResponse({ connected: true, source: new URL(base).host, tokens } satisfies RiskDeskResponse);
++  } catch {
++    return jsonResponse({ connected: false, reason: "unreachable" } satisfies RiskDeskResponse);
++  }
++}
+diff --git a/apps/solana/components/analytics/analytics.css b/apps/solana/components/analytics/analytics.css
+index 848627e..e83e5e3 100644
+--- a/apps/solana/components/analytics/analytics.css
++++ b/apps/solana/components/analytics/analytics.css
+@@ -157,6 +157,11 @@ html.dark .v3 .an-root .an-hover-tooltip strong { color: #111; }
+ .v3 .an-root .an-t td.an-c { text-align: center; }
+ .v3 .an-root .an-t td { padding: 13px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+ .v3 .an-root .an-t tbody tr:last-child td { border-bottom: 0; }
++/* Risk Desk's recommended columns (Collateral view): a tinted band so they read as advice, not on-chain state. */
++.v3 .an-root .an-t th.an-rd { color: var(--accent-ink); background: var(--accent-soft); }
++.v3 .an-root .an-t td.an-rd { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
++.v3 .an-root .an-t th.an-rd:not(.an-r) { border-left: 2px solid var(--accent-line); }
++.v3 .an-root .an-t td.an-rd:not(.an-r) { border-left: 2px solid var(--accent-line); }
+ .v3 .an-root .an-t tr.an-row-link { cursor: pointer; }
+ .v3 .an-root .an-t tr.an-row-link:hover td { background: var(--surface-2); }
+ .v3 .an-root .an-t tr.an-tone-danger td { background: color-mix(in srgb, var(--danger-bar) 7%, transparent); }
+diff --git a/apps/solana/components/analytics/views/collateral.tsx b/apps/solana/components/analytics/views/collateral.tsx
+index aef8958..2271cb5 100644
+--- a/apps/solana/components/analytics/views/collateral.tsx
++++ b/apps/solana/components/analytics/views/collateral.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ /** Collateral: the assets the protocol accepts, how each is configured on-chain, and what accounts actually hold. */
+-import { useAnalyticsProtocol, useAnalyticsSummary } from "@sol/hooks/use-analytics";
++import { useAnalyticsProtocol, useAnalyticsSummary, useRiskDeskParams } from "@sol/hooks/use-analytics";
+ import { num, pct, priceSourceLabel, usd, usdC } from "@sol/lib/analytics/format";
+ import { CHAIN_ONLY_TOKENS } from "@sol/lib/solana/tokens";
+ import { AssetCell, Badge, Empty, InfoTip, Kpi } from "../ui";
+@@ -14,12 +14,21 @@ const capLabel = (raw: string, decimals: number, symbol: string) => {
+   return v === 0n || v >= UNLIMITED ? "No limit" : `${num(Number(v) / 10 ** decimals)} ${symbol}`;
+ };
+ 
++/** Risk Desk's supply cap is in base units of the token; shown in token units. */
++const rdCap = (raw: string, decimals: number, symbol: string) => {
++  const v = Number(BigInt(raw)) / 10 ** decimals;
++  return v > 0 ? `${num(v, 0)} ${symbol}` : "-";
++};
++
+ export function CollateralView() {
+   const { data: protocol } = useAnalyticsProtocol();
+   const { data: sum } = useAnalyticsSummary();
+   // Mobile-app-only tokens (CHAIN_ONLY_TOKENS, e.g. SKR) are registered on the same program but never listed on the website.
+   const assets = (protocol?.assets ?? []).filter((a) => !CHAIN_ONLY_TOKENS.some((t) => t.symbol === a.symbol));
+   const held = new Map((sum?.summary?.collateralBy ?? []).map((c) => [c.symbol, c]));
++  const { data: rd } = useRiskDeskParams();
++  const rec = new Map(rd?.connected ? rd.tokens.map((t) => [t.mint, t]) : []);
++  const rdNote = !rd ? "Loading Risk Desk…" : rd.connected ? `Risk Desk at ${rd.source}` : rd.reason === "not-configured" ? "Risk Desk not connected (set RISK_DESK_URL)" : "Risk Desk unreachable";
+   return (
+     <>
+       <ViewHead title="Collateral" blurb="The assets accounts can post, how each is set up on-chain, and what accounts actually hold." />
+@@ -29,12 +38,13 @@ export function CollateralView() {
+         <Kpi label="Can be borrowed" value={protocol ? String(assets.filter((a) => a.borrowEnabled).length) : "-"} na={!protocol} sub="Borrowing switched on" />
+       </div>
+       <section className="an-panel an-flush">
+-        <div className="an-panel-head"><div><h2 className="an-panel-title">Asset settings</h2><p className="an-panel-sub">Read from each asset&apos;s on-chain configuration</p></div></div>
++        <div className="an-panel-head"><div><h2 className="an-panel-title">Asset settings</h2><p className="an-panel-sub">Read from each asset&apos;s on-chain configuration. Last four columns: {rdNote}</p></div></div>
+         {assets.length ? (
+           <div className="an-table-wrap"><table className="an-t an-compact an-fit">
+-            <thead><tr><th>Asset</th><th>Allowed as collateral <InfoTip k="allowedCollateral" /></th><th>Borrowing</th><th className="an-r">Max per account <InfoTip k="maxCollateral" /></th><th className="an-r">Liquidator bonus <InfoTip k="liqBonus" /></th><th>Price source</th><th className="an-r">Price valid for</th><th className="an-r">Held in accounts <InfoTip k="countedCollateral" /></th></tr></thead>
++            <thead><tr><th>Asset</th><th>Allowed as collateral <InfoTip k="allowedCollateral" /></th><th>Borrowing</th><th className="an-r">Max per account <InfoTip k="maxCollateral" /></th><th className="an-r">Liquidator bonus <InfoTip k="liqBonus" /></th><th>Price source</th><th className="an-r">Price valid for</th><th className="an-r">Held in accounts <InfoTip k="countedCollateral" /></th><th className="an-rd">Risk Desk <InfoTip k="riskDesk" /></th><th className="an-r an-rd">Max LTV / liq. at</th><th className="an-r an-rd">Bonus</th><th className="an-r an-rd">Supply cap</th></tr></thead>
+             <tbody>{assets.map((a) => {
+               const h = held.get(a.symbol);
++              const r = rec.get(a.mint);
+               return (
+                 <tr key={a.assetIndex}>
+                   <td className="an-nowrap" title={a.name}><AssetCell symbol={a.symbol} sub="" size="sm" /></td>
+@@ -45,6 +55,12 @@ export function CollateralView() {
+                   <td title={a.feed}>{priceSourceLabel(a.feed)}</td>
+                   <td className="an-r an-nowrap">{a.maxAgeSecs}s</td>
+                   <td className="an-r">{h ? <><b>{h.usd > 0 ? usd(h.usd) : `${num(h.amountAll, 2)} ${a.symbol}`}</b><small>{h.accountsAll} account{h.accountsAll === 1 ? "" : "s"}{h.usd > 0 ? "" : " · no price"}</small></> : <span className="an-muted">None</span>}</td>
++                  {r ? <>
++                    <td className="an-rd" title={r.reasons.join("; ") || undefined}><Badge tone={r.listable ? "ok" : "warn"}>{r.listable ? "\u25CF Listable" : "\u2715 Not listable"}</Badge>{r.onchain ? <small>in registry</small> : null}</td>
++                    <td className="an-r an-rd an-nowrap">{r.listable ? `${pct(r.ltvBps / 10000, 1)} / ${pct(r.liqThresholdBps / 10000, 1)}` : "-"}</td>
++                    <td className="an-r an-rd">{r.listable ? pct(r.liqBonusBps / 10000, 1) : "-"}</td>
++                    <td className="an-r an-rd an-nowrap">{r.listable ? rdCap(r.supplyCap, r.decimals, a.symbol) : "-"}</td>
++                  </> : <td className="an-rd an-muted" colSpan={4}>{rd?.connected ? "Not modelled" : "-"}</td>}
+                 </tr>
+               );
+             })}</tbody></table></div>
+diff --git a/apps/solana/hooks/use-analytics.ts b/apps/solana/hooks/use-analytics.ts
+index b36d5dc..7d83ef8 100644
+--- a/apps/solana/hooks/use-analytics.ts
++++ b/apps/solana/hooks/use-analytics.ts
+@@ -13,6 +13,7 @@ import type { ActivityResponse } from "@/app/api/solana/analytics/accounts/[owne
+ import type { PredictPoolsResponse } from "@sol/lib/predict/pool-analytics.server";
+ import type { ProtocolOverview, StoreState } from "@sol/lib/analytics/server/store";
+ import type { ProgramEvent } from "@sol/lib/analytics/server/events";
++import type { RiskDeskResponse } from "@/app/api/solana/analytics/risk-desk/route";
+ 
+ const POLL_MS = 15_000;
+ const WARM_POLL_MS = 3_000;
+@@ -91,6 +92,16 @@ export function useAnalyticsProtocol() {
+   });
+ }
+ 
++/** Risk Desk's recommended parameters per mint. Its model refreshes hourly, so this polls slowly. */
++export function useRiskDeskParams() {
++  return useQuery({
++    queryKey: ["analytics", "risk-desk"],
++    queryFn: () => getJson<RiskDeskResponse>("/api/solana/analytics/risk-desk"),
++    refetchInterval: 60_000,
++    staleTime: 30_000,
++  });
++}
++
+ /** Every Predict outcome pool: YES / NO held, pairs waiting to merge, USDC supplied to Vanna. */
+ export function useAnalyticsPredictPools() {
+   return useQuery({
+diff --git a/apps/solana/lib/analytics/definitions.ts b/apps/solana/lib/analytics/definitions.ts
+index 6c00036..f92e4c0 100644
+--- a/apps/solana/lib/analytics/definitions.ts
++++ b/apps/solana/lib/analytics/definitions.ts
+@@ -31,6 +31,7 @@ export const definitions = {
+   oracleFresh: ["Price freshness", "Age of the on-chain price compared with the longest age the protocol allows for it."],
+   ltv: ["Loan-to-value", "Per-asset value stored in the asset's on-chain configuration. Shown as configured data."],
+   liqBonus: ["Liquidation bonus", "The extra a liquidator receives, set per asset on-chain."],
++  riskDesk: ["Risk Desk recommends", "Parameters the Risk Desk model (rd-0.1.0) computes from each token's DEX depth, volatility and holder concentration, backtested against a flat 75% LTV. Advisory: nothing here changes the on-chain settings."],
+   maxCollateral: ["Max collateral per account", "Per-asset deposit limit for one margin account. 0 means no limit is set."],
+   reserveFactor: ["Reserve factor", "The share of borrower interest kept by the protocol. Different from the borrower APR and the lender APR."],
+   caps: ["Pool limits", "Supply and borrow limits stored on the pool. No limit is shown when none is set."],
+diff --git a/apps/solana/lib/analytics/server/store.ts b/apps/solana/lib/analytics/server/store.ts
+index 119652d..55f8ed1 100644
+--- a/apps/solana/lib/analytics/server/store.ts
++++ b/apps/solana/lib/analytics/server/store.ts
+@@ -246,6 +246,8 @@ export interface AssetInfo {
+   symbol: string;
+   name: string;
+   kind: "token" | "receipt" | "venue-collateral";
++  /** Token mint, base58. */
++  mint: string;
+   /** The registry symbol it is priced off (a receipt → its underlying). */
+   underlying: string;
+   assetIndex: number;
+@@ -338,7 +340,7 @@ async function readProtocolFresh(): Promise<ProtocolOverview> {
+         return {
+           symbol, name: token?.name ?? vault?.name ?? (receipt ? `Kamino ${receipt.underlying} receipt` : a.mint.equals(PHUSD_MINT) ? "Phoenix collateral (phUSD)" : symbol),
+           kind: receipt || vault ? "receipt" : a.mint.equals(PHUSD_MINT) ? "venue-collateral" : "token", underlying: receipt?.underlying ?? vault?.asset ?? symbol,
+-          assetIndex: a.assetIndex, decimals: a.decimals, allowedAsCollateral: allowed.has(a.assetIndex), borrowEnabled: a.borrowEnabled,
++          mint: a.mint.toBase58(), assetIndex: a.assetIndex, decimals: a.decimals, allowedAsCollateral: allowed.has(a.assetIndex), borrowEnabled: a.borrowEnabled,
+           maxCollateralPerMargin: a.maxCollateralPerMargin.toString(), liquidationBonusBps: a.liquidationBonusBps, feed: oracleSourceLabel(a.oracle), maxAgeSecs: a.maxPriceAgeSecs,
+         };
+       }).sort((a, b) => a.assetIndex - b.assetIndex),
+-- 
+2.53.0.windows.1
+
+
+From 104dbab860f786888fbf86cf32bcec5b9c9f6428 Mon Sep 17 00:00:00 2001
+From: sanujit0x07 <243324276+sanujit0x07@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:44:30 +0530
+Subject: [PATCH 2/2] Move Risk Desk recommendations into their own Collateral
+ panel
+
+The four extra columns squeezed the asset table (price sources wrapped
+onto four lines and most rows read "Not modelled"). The asset table is
+back as it was, and a separate compact table lists only the assets Risk
+Desk scores: status, max LTV, liquidation threshold, recommended and
+on-chain bonus, and supply cap. Refusal reasons sit in a tooltip.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../solana/components/analytics/analytics.css |  5 --
+ .../components/analytics/views/collateral.tsx | 90 +++++++++++++++----
+ 2 files changed, 72 insertions(+), 23 deletions(-)
+
+diff --git a/apps/solana/components/analytics/analytics.css b/apps/solana/components/analytics/analytics.css
+index e83e5e3..848627e 100644
+--- a/apps/solana/components/analytics/analytics.css
++++ b/apps/solana/components/analytics/analytics.css
+@@ -157,11 +157,6 @@ html.dark .v3 .an-root .an-hover-tooltip strong { color: #111; }
+ .v3 .an-root .an-t td.an-c { text-align: center; }
+ .v3 .an-root .an-t td { padding: 13px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+ .v3 .an-root .an-t tbody tr:last-child td { border-bottom: 0; }
+-/* Risk Desk's recommended columns (Collateral view): a tinted band so they read as advice, not on-chain state. */
+-.v3 .an-root .an-t th.an-rd { color: var(--accent-ink); background: var(--accent-soft); }
+-.v3 .an-root .an-t td.an-rd { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+-.v3 .an-root .an-t th.an-rd:not(.an-r) { border-left: 2px solid var(--accent-line); }
+-.v3 .an-root .an-t td.an-rd:not(.an-r) { border-left: 2px solid var(--accent-line); }
+ .v3 .an-root .an-t tr.an-row-link { cursor: pointer; }
+ .v3 .an-root .an-t tr.an-row-link:hover td { background: var(--surface-2); }
+ .v3 .an-root .an-t tr.an-tone-danger td { background: color-mix(in srgb, var(--danger-bar) 7%, transparent); }
+diff --git a/apps/solana/components/analytics/views/collateral.tsx b/apps/solana/components/analytics/views/collateral.tsx
+index 2271cb5..8144459 100644
+--- a/apps/solana/components/analytics/views/collateral.tsx
++++ b/apps/solana/components/analytics/views/collateral.tsx
+@@ -14,21 +14,12 @@ const capLabel = (raw: string, decimals: number, symbol: string) => {
+   return v === 0n || v >= UNLIMITED ? "No limit" : `${num(Number(v) / 10 ** decimals)} ${symbol}`;
+ };
+ 
+-/** Risk Desk's supply cap is in base units of the token; shown in token units. */
+-const rdCap = (raw: string, decimals: number, symbol: string) => {
+-  const v = Number(BigInt(raw)) / 10 ** decimals;
+-  return v > 0 ? `${num(v, 0)} ${symbol}` : "-";
+-};
+-
+ export function CollateralView() {
+   const { data: protocol } = useAnalyticsProtocol();
+   const { data: sum } = useAnalyticsSummary();
+   // Mobile-app-only tokens (CHAIN_ONLY_TOKENS, e.g. SKR) are registered on the same program but never listed on the website.
+   const assets = (protocol?.assets ?? []).filter((a) => !CHAIN_ONLY_TOKENS.some((t) => t.symbol === a.symbol));
+   const held = new Map((sum?.summary?.collateralBy ?? []).map((c) => [c.symbol, c]));
+-  const { data: rd } = useRiskDeskParams();
+-  const rec = new Map(rd?.connected ? rd.tokens.map((t) => [t.mint, t]) : []);
+-  const rdNote = !rd ? "Loading Risk Desk…" : rd.connected ? `Risk Desk at ${rd.source}` : rd.reason === "not-configured" ? "Risk Desk not connected (set RISK_DESK_URL)" : "Risk Desk unreachable";
+   return (
+     <>
+       <ViewHead title="Collateral" blurb="The assets accounts can post, how each is set up on-chain, and what accounts actually hold." />
+@@ -38,13 +29,12 @@ export function CollateralView() {
+         <Kpi label="Can be borrowed" value={protocol ? String(assets.filter((a) => a.borrowEnabled).length) : "-"} na={!protocol} sub="Borrowing switched on" />
+       </div>
+       <section className="an-panel an-flush">
+-        <div className="an-panel-head"><div><h2 className="an-panel-title">Asset settings</h2><p className="an-panel-sub">Read from each asset&apos;s on-chain configuration. Last four columns: {rdNote}</p></div></div>
++        <div className="an-panel-head"><div><h2 className="an-panel-title">Asset settings</h2><p className="an-panel-sub">Read from each asset&apos;s on-chain configuration</p></div></div>
+         {assets.length ? (
+           <div className="an-table-wrap"><table className="an-t an-compact an-fit">
+-            <thead><tr><th>Asset</th><th>Allowed as collateral <InfoTip k="allowedCollateral" /></th><th>Borrowing</th><th className="an-r">Max per account <InfoTip k="maxCollateral" /></th><th className="an-r">Liquidator bonus <InfoTip k="liqBonus" /></th><th>Price source</th><th className="an-r">Price valid for</th><th className="an-r">Held in accounts <InfoTip k="countedCollateral" /></th><th className="an-rd">Risk Desk <InfoTip k="riskDesk" /></th><th className="an-r an-rd">Max LTV / liq. at</th><th className="an-r an-rd">Bonus</th><th className="an-r an-rd">Supply cap</th></tr></thead>
++            <thead><tr><th>Asset</th><th>Allowed as collateral <InfoTip k="allowedCollateral" /></th><th>Borrowing</th><th className="an-r">Max per account <InfoTip k="maxCollateral" /></th><th className="an-r">Liquidator bonus <InfoTip k="liqBonus" /></th><th>Price source</th><th className="an-r">Price valid for</th><th className="an-r">Held in accounts <InfoTip k="countedCollateral" /></th></tr></thead>
+             <tbody>{assets.map((a) => {
+               const h = held.get(a.symbol);
+-              const r = rec.get(a.mint);
+               return (
+                 <tr key={a.assetIndex}>
+                   <td className="an-nowrap" title={a.name}><AssetCell symbol={a.symbol} sub="" size="sm" /></td>
+@@ -55,18 +45,82 @@ export function CollateralView() {
+                   <td title={a.feed}>{priceSourceLabel(a.feed)}</td>
+                   <td className="an-r an-nowrap">{a.maxAgeSecs}s</td>
+                   <td className="an-r">{h ? <><b>{h.usd > 0 ? usd(h.usd) : `${num(h.amountAll, 2)} ${a.symbol}`}</b><small>{h.accountsAll} account{h.accountsAll === 1 ? "" : "s"}{h.usd > 0 ? "" : " · no price"}</small></> : <span className="an-muted">None</span>}</td>
+-                  {r ? <>
+-                    <td className="an-rd" title={r.reasons.join("; ") || undefined}><Badge tone={r.listable ? "ok" : "warn"}>{r.listable ? "\u25CF Listable" : "\u2715 Not listable"}</Badge>{r.onchain ? <small>in registry</small> : null}</td>
+-                    <td className="an-r an-rd an-nowrap">{r.listable ? `${pct(r.ltvBps / 10000, 1)} / ${pct(r.liqThresholdBps / 10000, 1)}` : "-"}</td>
+-                    <td className="an-r an-rd">{r.listable ? pct(r.liqBonusBps / 10000, 1) : "-"}</td>
+-                    <td className="an-r an-rd an-nowrap">{r.listable ? rdCap(r.supplyCap, r.decimals, a.symbol) : "-"}</td>
+-                  </> : <td className="an-rd an-muted" colSpan={4}>{rd?.connected ? "Not modelled" : "-"}</td>}
+                 </tr>
+               );
+             })}</tbody></table></div>
+         ) : <Empty title={protocol ? "No assets registered" : "Loading…"} text={protocol ? "No asset configuration was found on-chain." : undefined} />}
+       </section>
++      <RiskDeskPanel assets={assets} />
+       <p className="an-muted" style={{ fontSize: 12.5 }}>Token units held in margin-account vaults. Dollar values use each asset&apos;s last on-chain price; an asset with no price shows token units only ({usdC(sum?.summary?.collateralUsd ?? null)} valued in total).</p>
+     </>
+   );
+ }
++
++/**
++ * Risk Desk's recommended parameters for the assets it scores, beside the bonus each asset carries on-chain. Advisory:
++ * read from the Risk Desk app named by RISK_DESK_URL and never written anywhere. Hidden when Risk Desk is not configured.
++ */
++function RiskDeskPanel({ assets }: { assets: { mint: string; symbol: string; decimals: number; liquidationBonusBps: number }[] }) {
++  const { data: rd } = useRiskDeskParams();
++  if (!rd || (!rd.connected && rd.reason === "not-configured")) return null;
++  const byMint = new Map(rd.connected ? rd.tokens.map((t) => [t.mint, t]) : []);
++  const rows = assets.flatMap((a) => {
++    const r = byMint.get(a.mint);
++    return r ? [{ a, r }] : [];
++  });
++  const listable = rows.filter((x) => x.r.listable).length;
++  const fmtCap = (raw: string, decimals: number, symbol: string) => {
++    const v = Number(BigInt(raw)) / 10 ** decimals;
++    return v > 0 ? `${num(v, 0)} ${symbol}` : "-";
++  };
++  return (
++    <section className="an-panel an-flush">
++      <div className="an-panel-head">
++        <div>
++          <h2 className="an-panel-title">
++            Risk Desk recommendations <InfoTip k="riskDesk" />
++          </h2>
++          <p className="an-panel-sub">
++            {rd.connected ? `${listable} of ${rows.length} scored assets listable. Advisory only; on-chain settings are unchanged.` : "Risk Desk is unreachable."}
++          </p>
++        </div>
++      </div>
++      {rows.length ? (
++        <div className="an-table-wrap">
++          <table className="an-t an-compact an-fit">
++            <thead>
++              <tr>
++                <th>Asset</th>
++                <th>Status</th>
++                <th className="an-r">Max LTV</th>
++                <th className="an-r">Liquidation at</th>
++                <th className="an-r">Bonus</th>
++                <th className="an-r">On-chain bonus</th>
++                <th className="an-r">Supply cap</th>
++              </tr>
++            </thead>
++            <tbody>
++              {rows.map(({ a, r }) => (
++                <tr key={a.mint}>
++                  <td className="an-nowrap">
++                    <AssetCell symbol={a.symbol} sub="" size="sm" />
++                  </td>
++                  <td title={r.listable ? undefined : r.reasons.join(" ")}>
++                    <Badge tone={r.listable ? "ok" : "warn"}>{r.listable ? "Listable" : "Not listable"}</Badge>
++                  </td>
++                  <td className="an-r">{r.listable ? pct(r.ltvBps / 10000, 1) : "-"}</td>
++                  <td className="an-r">{r.listable ? pct(r.liqThresholdBps / 10000, 1) : "-"}</td>
++                  <td className="an-r">{r.listable ? pct(r.liqBonusBps / 10000, 1) : "-"}</td>
++                  <td className="an-r an-muted">{pct(a.liquidationBonusBps / 10000, 1)}</td>
++                  <td className="an-r an-nowrap">{r.listable ? fmtCap(r.supplyCap, r.decimals, a.symbol) : "-"}</td>
++                </tr>
++              ))}
++            </tbody>
++          </table>
++        </div>
++      ) : (
++        <Empty title={rd.connected ? "No scored assets" : "Risk Desk unreachable"} text={rd.connected ? "Risk Desk does not score any asset registered here yet." : undefined} />
++      )}
++    </section>
++  );
++}
+-- 
+2.53.0.windows.1
+

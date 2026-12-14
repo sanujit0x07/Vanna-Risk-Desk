@@ -14,13 +14,26 @@ bonus). Risk Desk computes them from market data instead and proves they would h
    liquidation bonus and supply cap from volatility, real pool depth (inflated pools are
    ignored) and holder concentration. It refuses tokens it cannot price safely and says why.
 3. **Replay.** It replays a year of prices against two lenders: a flat 75% LTV rule and Risk
-   Desk's parameters. Across the replayed tokens, the flat rule loses about
-   $14.5M to bad debt; Risk Desk loses $0. (SOL alone: flat 75% $998K, Risk Desk $0.)
+   Desk's parameters. Across all 45 replayed tokens (run Dec 14 2026), the flat rule loses
+   $14.6M to bad debt on $1.51B lent and loses money on every token; Risk Desk loses $0.
+   (SOL alone: flat 75% $5.55M, Risk Desk $0.)
 4. **Registry onchain.** The parameters are published to a Solana program, `risk_registry`, so a
    lender can read them, or check a loan against them, inside its own transaction.
-5. **Web app.** My Bag: paste a wallet, see what each token could borrow, its liquidation price
+5. **Web app** (screens and features: `docs/UI.md`). My Bag: paste a wallet, see what each token could borrow, its liquidation price
    and how often a fall that size has happened. Pro: every token's parameters, the reasons
    behind them, whether the onchain copy matches, and the replay charts.
+
+## 1b. Where it runs
+
+| Version | Where | Source |
+| --- | --- | --- |
+| Standalone (this repo) | Local only, Docker, `http://localhost:3001` | `sanujit0x07/Vanna-Risk-Desk`, branch `feat/web-app` |
+| Inside Vanna's app | `https://test.longtail.vanna.finance/risk-analytics/` (behind Vanna's access code) | `vannafinance/Vanna_Finance_Backend`, branch `vanna-long-tail`, Rohit's commit `a4d4067` |
+
+The hosted version is Rohit's port: the engine copied into `apps/solana/lib/riskdesk/`, run in
+memory (no Postgres, no `risk_registry`), compared against Long Tail's onchain asset weights. The
+new UI from this repo has not been brought into it; `docs/UI.md` explains how, with a ready patch
+in `docs/vanna/`.
 
 ## 2. How it helps Vanna
 
@@ -37,7 +50,8 @@ bonus). Risk Desk computes them from market data instead and proves they would h
 ## 3. What was integrated into Vanna's app
 
 Repository `vannafinance/Vanna_Finance_Backend`, branch **`feat/risk-desk-collateral`** (from
-`main`). Two commits: `ac00bb8` and `104dbab`. Only the Solana web app changed:
+`main`, pushed, not merged). Two commits: `ac00bb8` and `104dbab`, also saved as
+`docs/vanna/collateral-panel.patch`. Only the Solana web app changed:
 
 | File | Change |
 | --- | --- |
