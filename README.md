@@ -18,7 +18,24 @@ publishes them onchain for Vanna to read.
 
 Coming next: Vanna reading the registry by CPI (`demo_lender`).
 
-## Run it
+## Run it in Docker
+
+Everything runs locally in containers: Postgres, a Solana test validator with `risk_registry`,
+a one-shot setup (schema, registry init, demo wallet), the worker and the web app. Nothing talks
+to a hosted chain.
+
+```bash
+anchor build                    # once: the image needs target/deploy/risk_registry.so
+cp .env.example .env            # set CG_KEY; compose overrides the database and RPC hosts
+docker compose up -d --build    # http://localhost:3001, Postgres on 5433, RPC on 8899
+docker compose logs -f worker   # first backfill of every token takes a while
+```
+
+The validator starts from a fresh ledger on every `up`, and setup re-initializes the registry and
+re-funds the demo wallet; the worker publishes after its first params run. On Windows, run these
+from WSL (the image build needs the `.so` built there).
+
+## Run it without Docker
 
 ```bash
 cp .env.example .env        # fill in CG_KEY and DATABASE_URL
@@ -50,7 +67,10 @@ history (SOL's deepest pools are often days old), the deepest older pool is kept
 for prices only: one with a year if there is one, else one with 90 days. Candles are priced in the token itself (`token={mint}`),
 so it doesn't matter which side of the pool the token is on.
 
-Starting tokens (from Vanna's Solana collateral list) are in `apps/worker/src/assets.ts`.
+Tokens are in `apps/worker/src/assets.ts`, in four groups: Vanna's Solana collateral (SOL, LSTs,
+xStocks, its stablecoins), tokenized real-world assets (more xStocks, gold, yield-bearing dollars),
+established long-tail tokens, and tokens trending on Solana when the list was made, most of them
+days or weeks old so the model refuses them. Adding a token is one line there.
 
 ## The risk model
 

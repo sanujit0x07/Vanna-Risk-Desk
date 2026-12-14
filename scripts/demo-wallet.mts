@@ -15,7 +15,11 @@ import { getOrCreateAssociatedTokenAccount, mintTo } from "@solana/spl-token";
 import { ASSETS } from "../apps/worker/src/assets.ts";
 
 const RPC = process.env.RPC_URL ?? "http://127.0.0.1:8899";
-const HOLDINGS: Record<string, number> = { SOL: 40, WIF: 3_500, JUP: 9_000, BOME: 1_200_000, POPCAT: 4_000 };
+const HOLDINGS: Record<string, number> = {
+  SOL: 40, WIF: 3_500, JUP: 9_000, BOME: 1_200_000, POPCAT: 4_000,
+  // Vanna collateral and long tail, including a trending token the model should refuse.
+  JitoSOL: 5, NVDAx: 4, BONK: 50_000_000, PENGU: 60_000, Fartcoin: 1_500, Punch: 200_000,
+};
 
 const load = (path: string) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(path, "utf8"))));
 

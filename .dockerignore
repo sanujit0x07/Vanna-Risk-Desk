@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.next
+.env
+.env.*
+test-ledger
+test-ledger-accounts
+.anchor
+tweet-assets
+target/**
+!target/deploy/risk_registry.so

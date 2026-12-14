@@ -16,6 +16,24 @@ tests, publisher job, web app (My Bag and Pro pages).
 Plan left: Dec 14 polish and a 3-minute video; Dec 15 submit and an X thread. Cut first if behind:
 share card/Blink, and `demo_lender` (a lender program that reads the registry by CPI).
 
+## Update (Dec 14)
+
+- Everything runs in Docker (`docker compose up -d --build`, see README "Run it in Docker"):
+  Postgres on 5433, validator on 8899, web on 3001. Local only: never deploy or write to
+  test.vanna.finance or Vanna's hosted fork (`rpc-devnet.solana.vanna.finance`); reading it is fine.
+- 55 tokens in `apps/worker/src/assets.ts`: Vanna's fork collateral (SOL, JitoSOL, JupSOL, xStocks,
+  stables), RWAs (more xStocks, XAUt0, USDY, syrupUSDC), long tail, and trending tokens.
+- Pool filter: a pool counts only with 24h volume ≥ 2% of reserves and ≥ 7 days of age. SOL had
+  fake MONERO/SOL pools reporting $1.8B; its depth is now $28M and cap $992K.
+- Stale: the README "Results, Dec 11" table and `tweet-assets/` still use the old SOL numbers
+  ($148.9M bad debt). The current replay has SOL flat 75% at $998K bad debt (0.42%), Risk Desk $0.
+- Next: add "Risk Desk recommends" columns to Vanna's analytics Collateral view
+  (`Vanna_Finance_Backend`, `apps/solana/components/analytics/views/collateral.tsx`), fed by this
+  app's `/api/params`, run locally. Vanna core program on the fork: `H37YVBG3eGtz89ofd7iDLc2PJgn12778392XeU2QJcGC`
+  (asset configs hold liquidation bonus and max per account; it has no CPI hook to the registry yet).
+- Docker gotchas: the validator needs `seccomp:unconfined` (io_uring) and binds to the container's
+  own IP (0.0.0.0 is refused). The image copies the prebuilt `target/deploy/risk_registry.so`.
+
 ## Layout
 
 - `packages/cg`: CoinGecko onchain API client. `packages/engine`: model + replay, pure.

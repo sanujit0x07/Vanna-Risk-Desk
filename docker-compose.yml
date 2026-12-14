@@ -1,0 +1,71 @@
+# Everything local: Postgres, a Solana test validator with risk_registry, the worker and the web app.
+#   anchor build                 # once, so target/deploy/risk_registry.so exists
+#   cp .env.example .env         # set CG_KEY; the services override the hosts below
+#   docker compose up -d --build
+#   open http://localhost:3001
+# Nothing here talks to any hosted chain: RPC_URL points at the validator container.
+
+x-app: &app
+  image: riskdesk:local
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://postgres:postgres@postgres:5432/riskdesk
+    RPC_URL: http://validator:8899
+    PUBLISHER_KEYPAIR: /root/.config/solana/id.json
+  volumes:
+    - solana-keys:/root/.config/solana
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: riskdesk
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "riskdesk"]
+      interval: 3s
+      retries: 20
+
+  validator:
+    <<: *app
+    build: { context: ., dockerfile: docker/Dockerfile }
+    # Bind to the container's own address (0.0.0.0 is refused) so the other containers reach
+    # RPC at validator:8899; the published port forwards localhost:8899 to it.
+    command: ["bash", "-c", "exec scripts/localnet.sh --bind-address \"$$(hostname -i | cut -d' ' -f1)\""]
+    # Agave's accounts store asserts io_uring, which Docker's default seccomp profile blocks.
+    security_opt: ["seccomp:unconfined"]
+    ports: ["127.0.0.1:8899:8899", "127.0.0.1:8900:8900"]
+    healthcheck:
+      test: ["CMD", "solana", "-u", "http://validator:8899", "cluster-version"]
+      interval: 3s
+      retries: 60
+
+  setup:
+    <<: *app
+    command: ["bash", "docker/setup.sh"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+      validator: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    # Backfill + params, the replay (otherwise daily), then hourly refresh + publish.
+    command: ["bash", "-c", "npm run backfill && npm run replay && exec npm run worker"]
+    restart: unless-stopped
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  web:
+    <<: *app
+    command: ["bash", "-c", "export DEMO_WALLET=$$(cat /root/.config/solana/demo_wallet 2>/dev/null); exec npm run start -w @riskdesk/web"]
+    ports: ["127.0.0.1:3001:3000"]
+    restart: unless-stopped
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
+  solana-keys:
