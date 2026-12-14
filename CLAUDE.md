@@ -34,6 +34,17 @@ share card/Blink, and `demo_lender` (a lender program that reads the registry by
 - Docker gotchas: the validator needs `seccomp:unconfined` (io_uring) and binds to the container's
   own IP (0.0.0.0 is refused). The image copies the prebuilt `target/deploy/risk_registry.so`.
 
+## Update (Dec 14, later)
+
+- Handover doc for Rohit: `docs/HANDOVER.md` (what was built, how it helps Vanna, the Vanna
+  integration, contracts, setup). Read it after the README.
+- Vanna integration lives in `vannafinance/Vanna_Finance_Backend` on `feat/risk-desk-collateral`:
+  a separate "Risk Desk recommendations" table on the Collateral view, read-only, enabled by
+  `RISK_DESK_URL`. Vanna's core program is unchanged.
+- Web app now has Vanna branding, full metadata, a live share card and the chameleon mascot.
+- Disk: every image rebuild grows Docker's disk; at 1 GB free on C: Docker would not start.
+  Keep 20 GB free and run `docker builder prune -f` after rebuilds.
+
 ## Layout
 
 - `packages/cg`: CoinGecko onchain API client. `packages/engine`: model + replay, pure.
