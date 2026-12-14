@@ -205,8 +205,9 @@ mainnet, so the real mints are there and `localnet.sh`'s stand-ins aren't needed
 
 ## The app
 
-Screens, features and how Vanna can adopt the UI: `docs/UI.md`. Handover for the team:
-`docs/HANDOVER.md`.
+Docs: `docs/EXPLAINER.md` (what this is, the full flow, how it helps Vanna), `docs/UI.md` (screens
+and how Vanna can adopt the UI), `docs/CONTRACTS.md` (the registry and what Vanna's program would
+add), `docs/HANDOVER.md` (setup and status).
 
 ```bash
 npm run dev -w @riskdesk/web                # http://localhost:3000

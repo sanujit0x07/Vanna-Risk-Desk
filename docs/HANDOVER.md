@@ -1,6 +1,7 @@
 # Risk Desk: what we built, how it helps Vanna, and how to run it
 
-Written Dec 14 2026 for Rohit, who is taking over. README.md has the model and replay details;
+Written Dec 14 2026 for Rohit, who is taking over. Also read `docs/EXPLAINER.md` (the full flow and
+why it matters), `docs/UI.md` (screens and adoption) and `docs/CONTRACTS.md` (onchain work). README.md has the model and replay details;
 this page is the overview: what exists, what was changed where, and what you need installed.
 
 ## 1. What Risk Desk is
@@ -85,7 +86,8 @@ inputs, model version, `as_of`, and a sequence number.
 | `upsert_params(input)` | publisher | Writes a mint's parameters. Rejects unsafe sets (threshold over 95%, bonus over 30%, a bonus the collateral cannot pay, LTV not below threshold) and sets older than the stored one. |
 | `check_loan`, `check_deposit`, `check_liquidatable` | anyone, by CPI | Fail when a loan is over max LTV, a deposit is over the cap, a position is not yet liquidatable, or the parameters are older than `max_age_secs`. |
 
-To make Vanna enforce these, Vanna's program would need a change: pass the mint's `RiskParams`
+Step-by-step options (set by hand, enforce in the program, run the registry) are in
+`docs/CONTRACTS.md`. In short, to make Vanna enforce these, Vanna's program would need a change: pass the mint's `RiskParams`
 account into borrow, deposit and liquidate, and CPI into the `check_*` instruction (or read the
 account directly). That needs Vanna's program authority and a decision from the team.
 

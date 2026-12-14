@@ -1,7 +1,7 @@
 From 817def61afa106ba38579764c9a73c58949febc0 Mon Sep 17 00:00:00 2001
 From: sanujit0x07 <243324276+sanujit0x07@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:00:48 +0530
-Subject: [PATCH] Bring Risk Desk's redesign to /risk-analytics
+Subject: [PATCH 1/2] Bring Risk Desk's redesign to /risk-analytics
 
 My Bag: headline stats (bag value, borrowable, counts as collateral,
 blended max LTV), Held/All filter and search, token logos (Long Tail's
@@ -1026,6 +1026,230 @@ index 0000000..d8ac951
 +    />
 +  );
 +}
+-- 
+2.53.0.windows.1
+
+
+From 55c9b411e5ddf87e8ed047e09fa6b338c78b3632 Mon Sep 17 00:00:00 2001
+From: sanujit0x07 <243324276+sanujit0x07@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:10:53 +0530
+Subject: [PATCH 2/2] List all of Long Tail's collateral on Risk Desk Pro
+
+The summary now carries Long Tail's collateral that the model doesn't
+cover (stablecoins, LP tokens, tokens outside its list) with their
+onchain weight and collateral switch. Pro shows them as "Not modelled"
+rows with the reason, adds an "On Long Tail" filter, and the stat strip
+counts modelled and unmodelled Long Tail assets.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../components/riskdesk/params-table.tsx      | 50 +++++++++++++++++--
+ apps/solana/components/riskdesk/pro.tsx       |  4 +-
+ apps/solana/lib/riskdesk/server/store.ts      | 27 +++++++---
+ apps/solana/lib/riskdesk/types.ts             | 10 ++++
+ 4 files changed, 77 insertions(+), 14 deletions(-)
+
+diff --git a/apps/solana/components/riskdesk/params-table.tsx b/apps/solana/components/riskdesk/params-table.tsx
+index 0fc7d38..a06a9d2 100644
+--- a/apps/solana/components/riskdesk/params-table.tsx
++++ b/apps/solana/components/riskdesk/params-table.tsx
+@@ -2,7 +2,7 @@
+ 
+ import { Fragment, useState } from "react";
+ import { amount, bps, pct, shortKey, usd, utc } from "@sol/lib/riskdesk/format";
+-import type { LongTailAsset } from "@sol/lib/riskdesk/types";
++import type { LongTailAsset, UnmodelledAsset } from "@sol/lib/riskdesk/types";
+ import { ListBadge, SearchBox, Segments, TokenMark } from "./ui";
+ 
+ export interface ParamsRow {
+@@ -45,15 +45,21 @@ const SORTS: Record<SortKey, (r: ParamsRow) => number> = {
+  * Long Tail has no per-asset LTV, threshold, bonus or supply cap: one weight per asset counts in both health lines,
+  * so the comparison is the weight Risk Desk's threshold implies. Rows open to show why the model set what it did.
+  */
+-export function ParamsTable({ rows }: { rows: ParamsRow[] }) {
+-  const [filter, setFilter] = useState<"all" | "listable" | "not">("all");
++const WHY: Record<UnmodelledAsset["why"], string> = {
++  stablecoin: "Stablecoin: needs a peg model, not a volatility one",
++  lp: "LP token: holds two tokens, needs its own valuation",
++  "not-tracked": "Not in Risk Desk's token list yet",
++};
++
++export function ParamsTable({ rows, unmodelled = [] }: { rows: ParamsRow[]; unmodelled?: UnmodelledAsset[] }) {
++  const [filter, setFilter] = useState<"all" | "longtail" | "listable" | "not">("all");
+   const [query, setQuery] = useState("");
+   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "depth", dir: -1 });
+   const [open, setOpen] = useState<string | null>(null);
+   const listable = rows.filter((r) => r.listable).length;
+   const q = query.trim().toLowerCase();
+   const shown = rows
+-    .filter((r) => (filter === "all" ? true : filter === "listable" ? r.listable : !r.listable))
++    .filter((r) => (filter === "all" ? true : filter === "longtail" ? r.isLongTail : filter === "listable" ? r.listable : !r.listable))
+     .filter((r) => !q || r.symbol.toLowerCase().includes(q) || r.mint.toLowerCase().startsWith(q))
+     .sort((a, b) => sort.dir * (SORTS[sort.key](a) - SORTS[sort.key](b)));
+   const th = (key: SortKey, label: string, title?: string, extra = "") => (
+@@ -79,7 +85,8 @@ export function ParamsTable({ rows }: { rows: ParamsRow[] }) {
+           value={filter}
+           onChange={setFilter}
+           options={[
+-            { id: "all", label: `All (${rows.length})` },
++            { id: "all", label: `All (${rows.length + unmodelled.length})` },
++            { id: "longtail", label: `On Long Tail (${rows.filter((r) => r.isLongTail).length + unmodelled.length})` },
+             { id: "listable", label: `Listable (${listable})` },
+             { id: "not", label: `Not listed (${rows.length - listable})` },
+           ]}
+@@ -218,6 +225,39 @@ export function ParamsTable({ rows }: { rows: ParamsRow[] }) {
+                 </Fragment>
+               );
+             })}
++            {(filter === "all" || filter === "longtail") &&
++              unmodelled
++                .filter((u) => !q || u.symbol.toLowerCase().includes(q))
++                .map((u) => (
++                  <tr key={`lt-${u.symbol}`} className="border-t border-(--rd-line) whitespace-nowrap">
++                    <td className="sticky left-0 z-10 bg-(--rd-card) px-4 py-3">
++                      <div className="flex items-center gap-3">
++                        <TokenMark symbol={u.symbol} />
++                        <div>
++                          <div className="flex items-center gap-2 font-semibold">
++                            {u.symbol}
++                            <span className="rd-badge">Long Tail</span>
++                          </div>
++                          <div className="text-[12px] text-(--rd-muted)">{WHY[u.why]}</div>
++                        </div>
++                      </div>
++                    </td>
++                    <td colSpan={6} className="px-4 py-3 text-(--rd-muted)">
++                      <span className="inline-flex items-center gap-2">
++                        <span aria-hidden className="inline-block size-2.5 border border-(--rd-faint)" />
++                        Not modelled
++                      </span>
++                    </td>
++                    <td className="px-4 py-3">
++                      <span className="inline-flex items-center gap-2 font-semibold">
++                        <span aria-hidden className={`inline-block size-2.5 ${u.onchain.collateral ? "rounded-full bg-(--rd-ok)" : "bg-(--rd-danger)"}`} />
++                        Weight {bps(u.onchain.weightBps)}
++                      </span>
++                      <div className="text-[12px] text-(--rd-muted)">{u.onchain.collateral ? "Collateral on" : "Collateral off"}</div>
++                    </td>
++                    <td className="hidden px-4 py-3 text-right text-(--rd-faint) lg:table-cell">–</td>
++                  </tr>
++                ))}
+           </tbody>
+         </table>
+       </div>
+diff --git a/apps/solana/components/riskdesk/pro.tsx b/apps/solana/components/riskdesk/pro.tsx
+index 8ff8867..8b426e4 100644
+--- a/apps/solana/components/riskdesk/pro.tsx
++++ b/apps/solana/components/riskdesk/pro.tsx
+@@ -60,7 +60,7 @@ export function RiskDeskPro() {
+         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+           <Stat label="Tokens scored" value={rows.length} note={`Model ${modelVersion}`} />
+           <Stat label="Listable" value={rows.filter((r) => r.listable).length} note={`${rows.length - rows.filter((r) => r.listable).length} refused, with reasons`} accent />
+-          <Stat label="On Long Tail" value={rows.filter((r) => r.isLongTail).length} note={lines ? "Settings read on chain" : "Settings not read just now"} />
++          <Stat label="On Long Tail" value={rows.filter((r) => r.isLongTail).length + (data?.unmodelled.length ?? 0)} note={lines ? `${rows.filter((r) => r.isLongTail).length} modelled, ${data?.unmodelled.length ?? 0} not` : "Settings not read just now"} />
+           <Stat label="Total supply caps" value={usd(rows.reduce((s, r) => s + (r.listable ? r.capUsd : 0), 0))} note="Across listable tokens" />
+         </dl>
+       )}
+@@ -81,7 +81,7 @@ export function RiskDeskPro() {
+             Risk Desk is reading market data and running the model. Tokens appear here as they are ready.
+           </p>
+         ) : (
+-          <ParamsTable rows={rows} />
++          <ParamsTable rows={rows} unmodelled={data?.unmodelled ?? []} />
+         )}
+       </section>
+ 
+diff --git a/apps/solana/lib/riskdesk/server/store.ts b/apps/solana/lib/riskdesk/server/store.ts
+index 29100a6..64e7b54 100644
+--- a/apps/solana/lib/riskdesk/server/store.ts
++++ b/apps/solana/lib/riskdesk/server/store.ts
+@@ -26,7 +26,7 @@ import { inputsHash } from "../engine/snapshot";
+ import { sha256 } from "../engine/hash";
+ import type { EngineInputs, EngineResult } from "../engine/types";
+ import { dayDrawdowns, downsampleIndexes, pickPools } from "../market";
+-import type { LongTailAsset, ReplayView, RiskDeskState, RiskDeskSummary, TokenView } from "../types";
++import type { LongTailAsset, ReplayView, RiskDeskState, RiskDeskSummary, TokenView, UnmodelledAsset } from "../types";
+ 
+ const HOUR_MS = 3_600_000;
+ const DAY_MS = 24 * HOUR_MS;
+@@ -235,7 +235,13 @@ function kick() {
+     .finally(() => (running = null));
+ }
+ 
+-type Onchain = { assets: Map<string, LongTailAsset>; lines: RiskDeskSummary["lines"] };
++type Onchain = {
++  assets: Map<string, LongTailAsset>;
++  /** Every Long Tail asset by symbol, to list the ones the model doesn't cover. */
++  all: { symbol: string; lp: boolean; asset: LongTailAsset }[];
++  lines: RiskDeskSummary["lines"];
++};
++const STABLES = new Set(["USDC", "USDT", "PYUSD", "USDS", "USDG", "JupUSD", "CASH", "USDY", "EURC"]);
+ let onchain: { at: number; value: Promise<Onchain> } | null = null;
+ /** The last answer read, so a summary never waits on the chain once one has arrived. */
+ let lastOnchain: Onchain | null = null;
+@@ -247,16 +253,19 @@ function readOnchain() {
+   if (!onchain || Date.now() - onchain.at > ONCHAIN_TTL_MS) {
+     const value = Promise.all([readProtocol(), fetchLimits(longTailProgram()).catch(() => null)]).then(([protocol, limits]) => {
+       const assets = new Map<string, LongTailAsset>();
++      const all: Onchain["all"] = [];
+       for (const a of protocol.assets) {
+-        const token = TOKENS.find((t) => t.symbol === a.symbol);
+-        if (!token || a.kind !== "token") continue;
+         // 0 and u64::MAX both mean no limit.
+         const raw = BigInt(a.maxCollateralPerMargin || "0");
+         const cap = raw === 0n || raw === U64_MAX ? null : Number(raw) / 10 ** a.decimals;
+-        assets.set(token.mint.toBase58(), { weightBps: a.weightBps, collateral: a.allowedAsCollateral, maxPerAccount: cap });
++        const asset: LongTailAsset = { weightBps: a.weightBps, collateral: a.allowedAsCollateral, maxPerAccount: cap };
++        all.push({ symbol: a.symbol, lp: a.kind !== "token" || /\bLP$/.test(a.symbol), asset });
++        const token = TOKENS.find((t) => t.symbol === a.symbol);
++        if (!token || a.kind !== "token") continue;
++        assets.set(token.mint.toBase58(), asset);
+       }
+       const wad = (x: bigint) => Number(x) / 1e18;
+-      lastOnchain = { assets, lines: limits ? { liquidation: wad(limits.liquidationWad), borrow: wad(limits.borrowWad) } : null };
++      lastOnchain = { assets, all, lines: limits ? { liquidation: wad(limits.liquidationWad), borrow: wad(limits.borrowWad) } : null };
+       return lastOnchain;
+     });
+     onchain = { at: Date.now(), value };
+@@ -307,7 +316,11 @@ export async function readSummary(): Promise<RiskDeskSummary> {
+     });
+   }
+   tokens.sort((a, b) => Number(b.longTail) - Number(a.longTail) || b.metrics.depthUsd - a.metrics.depthUsd);
+-  return { state: state(), tokens, lines: chain?.lines ?? null };
++  const modelled = new Set(tokens.map((t) => t.symbol));
++  const unmodelled: UnmodelledAsset[] = (chain?.all ?? [])
++    .filter((a) => !modelled.has(a.symbol))
++    .map((a) => ({ symbol: a.symbol, why: a.lp ? "lp" : STABLES.has(a.symbol) ? "stablecoin" : "not-tracked", onchain: a.asset }));
++  return { state: state(), tokens, lines: chain?.lines ?? null, unmodelled };
+ }
+ 
+ /** One token's latest replay with its series, or null before it has run. */
+diff --git a/apps/solana/lib/riskdesk/types.ts b/apps/solana/lib/riskdesk/types.ts
+index 697b9f9..b57ef26 100644
+--- a/apps/solana/lib/riskdesk/types.ts
++++ b/apps/solana/lib/riskdesk/types.ts
+@@ -43,6 +43,14 @@ export interface LongTailAsset {
+   maxPerAccount: number | null;
+ }
+ 
++/** A Long Tail collateral asset Risk Desk has no parameters for (a stablecoin, an LP token, a token outside its list). */
++export interface UnmodelledAsset {
++  symbol: string;
++  /** Why the model doesn't cover it. */
++  why: "stablecoin" | "lp" | "not-tracked";
++  onchain: LongTailAsset;
++}
++
+ /** One token's latest parameters. */
+ export interface TokenView {
+   mint: string;
+@@ -88,4 +96,6 @@ export interface RiskDeskSummary {
+   tokens: TokenView[];
+   /** Long Tail's health lines, for the mapping from a Risk Desk threshold to an asset weight. Null when unread. */
+   lines: { liquidation: number; borrow: number } | null;
++  /** Long Tail's other collateral, so Pro lists everything the protocol holds. Empty when Long Tail wasn't read. */
++  unmodelled: UnmodelledAsset[];
+ }
 -- 
 2.53.0.windows.1
 

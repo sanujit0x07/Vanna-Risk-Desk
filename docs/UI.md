@@ -43,7 +43,7 @@ Link preview (Open Graph and Twitter card), drawn from live numbers:
 
 - **Summary strip.** Tokens scored, listable count, how many match the onchain registry, total
   supply caps.
-- **Parameters table.** All/Listable/Not listed filter, search by symbol or mint, sortable columns
+- **Parameters table.** All/Listable/Not listed filter (plus "On Long Tail" in Vanna's version), search by symbol or mint, sortable columns
   (max LTV, supply cap, worst day, pool depth), and a sticky token column on small screens.
 - **"Why these numbers".** Click a row to see the model's reasons, the market inputs (pool depth,
   holder haircut, worst day at p99), the onchain set and inputs hash, and a link to that token's
@@ -68,7 +68,8 @@ toggle and nothing global changes.
 
 ### Patch 1: the redesign (`docs/vanna/risk-analytics-ui.patch`)
 
-Made against `vanna-long-tail` at `cebab6d`. It changes only Risk Desk files:
+Two commits made against `vanna-long-tail` at `cebab6d`, applied together with `git am`. They change
+only Risk Desk files:
 
 | File | Change |
 | --- | --- |
@@ -76,6 +77,8 @@ Made against `vanna-long-tail` at `cebab6d`. It changes only Risk Desk files:
 | `components/riskdesk/bag.tsx` | The My Bag layout above, on Rohit's data model. Keeps "Use my wallet", the Long Tail badge, and paper loans held in memory only. Uses `@vanna/shared/mascot` for the chameleon. |
 | `components/riskdesk/params-table.tsx` | Filters, search, sorting and expandable rows. Rohit's "Long Tail now" and "Suggested weight" columns are kept. |
 | `components/riskdesk/pro.tsx` | Summary strip (tokens, listable, on Long Tail, total caps); replay heading is the `#replay` anchor. |
+| `lib/riskdesk/server/store.ts`, `lib/riskdesk/types.ts` | The summary also returns Long Tail's collateral that the model doesn't cover (USDC, USDT, LP tokens), with its onchain weight. |
+| `components/riskdesk/params-table.tsx` (second commit) | "On Long Tail" filter, and "Not modelled" rows for that collateral with the reason (stablecoin, LP token, not tracked), so Pro lists everything on `/analytics/collateral`. |
 | `components/riskdesk/riskdesk.css` | Filled range slider. |
 | `app/risk-analytics/page.tsx` | Passes the token icon through. |
 | `app/risk-analytics/layout.tsx`, `pro/layout.tsx` | Titles, descriptions, Open Graph text. |
